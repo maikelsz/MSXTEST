@@ -32,7 +32,7 @@ Primera versión completa y validada en emu198x-msx, openMSX y blueMSX. Todo el 
 - Listado completo de 14 entradas con estados `ESPERA`, `CURSO`, `PASO`, `FALLO` y `OMITIDO`.
 - Línea de progreso `PROGRESO: nn/14  FALLOS: nn`.
 - Pantalla de detalle de fallo con prueba, código, dirección, esperado, leído, causa probable, RAM/slot y aviso.
-- En fallos de RAM y VRAM, la dirección incluye el bus de direcciones en binario (`B16` para RAM, `B14` para VRAM), agrupado en nibbles, para localizar el chip afectado.
+- En fallos de RAM y VRAM, la dirección incluye el bus de direcciones en binario (`B16` para RAM, `B14` para VRAM) y los valores esperado/leído incluyen su byte en binario (`B8`), agrupados en nibbles, para localizar el chip y el bit afectado.
 - Parada con `FALLO FATAL - SISTEMA DETENIDO` en fallos fatales.
 - Cuenta atrás de 3 segundos y continuación en fallos no fatales.
 - Informe final con total, pasadas, falladas, omitidas, resultado global, lista de fallos y RAM/slot.
@@ -104,8 +104,8 @@ Primera versión completa y validada en emu198x-msx, openMSX y blueMSX. Todo el 
 - La prueba de joystick depende de ROM, CPU y PSG, porque usa los registros 14/15 del PSG.
 - La prueba de teclado es pasiva: comprueba estabilidad de la matriz, no pulsaciones.
 - El análisis del tono usa autocorrelación en lugar de FFT directa para evitar las bandas laterales del gating del emulador.
-- El README, el manual y la documentación usan la versión 1.0.0 y el checksum `$52B9`.
-- La pantalla de detalle de RAM/VRAM muestra la dirección y su bus en binario.
+- El README, el manual y la documentación usan la versión 1.0.0 y el checksum `$6925`.
+- La pantalla de detalle de RAM/VRAM muestra la dirección y su bus en binario, y el dato esperado/leído en binario.
 - La estructura del proyecto queda en la raíz de `MSXTEST` (`src/`, `tools/`, `docs/`, `validation/`, `build/`, `tests/`).
 
 ### Corregido
@@ -118,16 +118,16 @@ Primera versión completa y validada en emu198x-msx, openMSX y blueMSX. Todo el 
 
 ### Validación
 
-- ROM de 32 768 bytes, checksum `$52B9`.
-- SHA-256: `F09B0F339706A39099E15F269F7BA94D03E361589799919C69D52071C428807B`.
+- ROM de 32 768 bytes, checksum `$6925`.
+- SHA-256: `3114DBC08643F0A0D47F0EE482A05A5789F20040A9FF73E835AB83C8D9731C62`.
 - Secuencia completa en emu198x-msx v0.48.5 (Sony HB-10P, 16 KB RAM, TMS9918, AY-3-8910):
   - 13 pruebas reales en `PASO`;
   - informe `TODO OK - EQUIPO CORRECTO`.
 - Ejecución de la ROM en openMSX y blueMSX como comprobación cruzada.
-- Fallo fatal de RAM inyectado: detalle y parada, con bus `B16`.
+- Fallo fatal de RAM inyectado: detalle y parada, con bus `B16` y datos `B8`.
 - Fallo no fatal de joystick inyectado: detalle, continuación e informe con fallo.
 - Omisión por dependencia: PSG fallido → joystick `OMITIDO`.
-- Fallo fatal de VRAM inyectado de forma sintética: detalle con bus `B14` y parada.
+- Fallo fatal de VRAM inyectado de forma sintética: detalle con bus `B14`, datos `B8` y parada.
 - Tono medido: **440,37 Hz** (error 0,08 %).
 - Validación reproducible con `python validation/run_all.py`.
 

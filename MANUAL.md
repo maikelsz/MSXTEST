@@ -10,7 +10,7 @@
 - [6. Leer la pantalla](#6-leer-la-pantalla)
   - [6.1 Listado de pruebas](#61-listado-de-pruebas)
   - [6.2 Pantalla de detalle de un fallo](#62-pantalla-de-detalle-de-un-fallo)
-    - [Dirección en binario (RAM y VRAM)](#dirección-en-binario-ram-y-vram)
+    - [Dirección y datos en binario (RAM y VRAM)](#dirección-y-datos-en-binario-ram-y-vram)
   - [6.3 Informe final](#63-informe-final)
 - [7. Qué prueba cada test](#7-qué-prueba-cada-test)
 - [8. Códigos de fallo](#8-códigos-de-fallo)
@@ -38,7 +38,7 @@ Una ROM de diagnóstico para **MSX1** que sustituye por completo a la BIOS y al 
 
 - Archivo: `build/MSX1TEST.ROM`.
 - Tamaño exacto: **32 768 bytes**.
-- Checksum de la imagen: **`$52B9`** (el build lo recalcula y lo verifica).
+- Checksum de la imagen: **`$6925`** (el build lo recalcula y lo verifica).
 - En la grabadora:
   - tipo de EPROM: **27C256** (o 27256);
   - offset de carga: **0**;
@@ -46,7 +46,7 @@ Una ROM de diagnóstico para **MSX1** que sustituye por completo a la BIOS y al 
   - sin relleno adicional;
   - verificar después de grabar.
 
-Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben ser `B9 52` (checksum little-endian en `$7FFE-$7FFF`).
+Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben ser `25 69` (checksum little-endian en `$7FFE-$7FFF`).
 
 ## 4. Instalar la EPROM
 
@@ -104,8 +104,8 @@ Cuando una prueba falla, el tester muestra una pantalla con:
 | `PRUEBA` | Nombre de la prueba que falló. |
 | `CODIGO` | Código de fallo (dos dígitos). Ver la tabla de la sección 8. |
 | `DIRECCION` | Dirección relacionada con el fallo (CPU o VRAM, según la prueba). En RAM y VRAM incluye además el bus de direcciones en binario: `B16` o `B14`. |
-| `ESPERADO` | Valor que se esperaba leer (hexadecimal). |
-| `LEIDO` | Valor que se leyó realmente (hexadecimal). |
+| `ESPERADO` | Valor que se esperaba leer (hexadecimal). En RAM y VRAM incluye también su binario `B8`. |
+| `LEIDO` | Valor que se leyó realmente (hexadecimal). En RAM y VRAM incluye también su binario `B8`. |
 | `CAUSA PROBABLE` | Pista de reparación. |
 | `RAM` | RAM detectada y slot. Ejemplo: `16K SLOT 0`. |
 | `ANOTE CODIGO Y DIRECCION` | Recordatorio para la reparación. |
@@ -115,17 +115,25 @@ Al final de la pantalla:
 - **Fallo no fatal:** `CONTINUANDO EN 3 SEGUNDOS...` — se muestra 3 segundos y el test continúa.
 - **Fallo fatal:** `FALLO FATAL - SISTEMA DETENIDO` — el equipo se queda parado en esa pantalla. Anota el código y la dirección.
 
-#### Dirección en binario (RAM y VRAM)
+#### Dirección y datos en binario (RAM y VRAM)
 
-En los fallos de **RAM principal** (prueba 03) y **VRAM** (prueba 05), la dirección hexadecimal va seguida de los bits del bus de direcciones en binario, agrupados en nibbles:
+En los fallos de **RAM principal** (prueba 03) y **VRAM** (prueba 05), la dirección y los valores esperado/leído van seguidos de su representación binaria, agrupada en nibbles:
 
 ```text
 DIRECCION: 8200 B16:1000 0010 0000 0000   <- RAM, 16 bits (A15..A0)
+ESPERADO: 55 B8:0101 0101                 <- dato esperado, 8 bits
+LEIDO:    FF B8:1111 1111                 <- dato leído, 8 bits
+```
+
+```text
 DIRECCION: 0208 B14:00 0010 0000 1000     <- VRAM, 14 bits (A13..A0)
+ESPERADO: AA B8:1010 1010
+LEIDO:    55 B8:0101 0101
 ```
 
 - **`B16`**: 16 bits del bus de direcciones de la RAM. Sirve para localizar el chip o la línea que falla.
 - **`B14`**: 14 bits de dirección de la VRAM del TMS9918. Sirve para localizar el chip de VRAM.
+- **`B8`**: 8 bits del dato esperado o leído. Permite ver qué bit concreto difiere.
 
 ![Fallo fatal de VRAM con bus B14](docs/img/10_fallo_vram_binario.png)
 
@@ -312,7 +320,7 @@ No genera fallo propio; solo resume.
 ## 11. Datos técnicos
 
 - **ROM:** 32 768 bytes, mapeada en `$0000-$7FFF` (sustituye BIOS + BASIC).
-- **Checksum:** suma de 16 bits de `$0000-$7FFD`, guardada little-endian en `$7FFE-$7FFF`. Imagen actual: **`$52B9`**.
+- **Checksum:** suma de 16 bits de `$0000-$7FFD`, guardada little-endian en `$7FFE-$7FFF`. Imagen actual: **`$6925`**.
 - **VDP:** modo texto 40×24, tabla de nombres `$1800`, patrones `$0000`, color `$2000`, fuente en `$0100`.
 - **RAM:** detección automática de 16 KB altos (`$C000-$FFFF`), 16 KB bajos (`$8000-$BFFF`) o 32 KB (`$8000-$FFFF`).
 - **Pila:** en la parte alta de la RAM detectada.
@@ -327,10 +335,10 @@ La ROM se ha ejecutado en **emu198x-msx v0.48.5** (base de pruebas de desarrollo
 
 - secuencia completa con las 13 pruebas reales en `PASO`;
 - informe final `TODO OK - EQUIPO CORRECTO`;
-- fallo fatal de RAM inyectado: detalle y parada, con bus `B16`;
+- fallo fatal de RAM inyectado: detalle y parada, con bus `B16` y datos `B8`;
 - fallo no fatal de joystick inyectado: detalle, continuación e informe con fallo;
 - omisión por dependencia: PSG falla → joystick `OMITIDO`;
-- fallo fatal de VRAM inyectado de forma sintética: detalle con bus `B14`;
+- fallo fatal de VRAM inyectado de forma sintética: detalle con bus `B14` y datos `B8`;
 - audio capturado y medido en **440,37 Hz**.
 
 openMSX y blueMSX se usaron como comprobación cruzada: la ROM también arranca y ejecuta la secuencia en esos emuladores.

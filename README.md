@@ -8,7 +8,7 @@ ROM de diagnóstico automático para **MSX1** que sustituye por completo a la BI
 - [Qué hace](#qué-hace)
 - [Pruebas incluidas](#pruebas-incluidas)
 - [Capturas](#capturas)
-- [Dirección en binario](#dirección-en-binario)
+- [Dirección y datos en binario](#dirección-y-datos-en-binario)
 - [Inicio rápido](#inicio-rápido)
   - [1. Grabar la EPROM](#1-grabar-la-eprom)
   - [2. Instalar](#2-instalar)
@@ -27,8 +27,8 @@ ROM de diagnóstico automático para **MSX1** que sustituye por completo a la BI
 
 - **Versión:** 1.0.0 (2026-11-28)
 - **ROM:** [`build/MSX1TEST.ROM`](build/MSX1TEST.ROM) — 32 768 bytes
-- **Checksum:** `$52B9` (se recalcula en cada compilación)
-- **SHA-256:** `F09B0F339706A39099E15F269F7BA94D03E361589799919C69D52071C428807B`
+- **Checksum:** `$6925` (se recalcula en cada compilación)
+- **SHA-256:** `3114DBC08643F0A0D47F0EE482A05A5789F20040A9FF73E835AB83C8D9731C62`
 - **Formato:** imagen raw de 32 KB para EPROM 27C256/27256, mapeada en `$0000-$7FFF`
 - **Validación:** emu198x-msx v0.48.5 (Sony HB-10P, 16 KB RAM, VDP TMS9918, PSG AY-3-8910), openMSX y blueMSX
 - **Pendiente:** prueba en hardware real. El diseño es compatible con MSX1 estándar, pero no se ha probado en una máquina física.
@@ -88,18 +88,27 @@ ROM de diagnóstico automático para **MSX1** que sustituye por completo a la BI
 
 El audio del tono de 440 Hz está en [`docs/audio/tono_440.wav`](docs/audio/tono_440.wav). La comprobación automática mide **440,37 Hz** (error 0,08 %).
 
-## Dirección en binario
+## Dirección y datos en binario
 
-Cuando falla la **RAM principal** o la **VRAM**, la pantalla de detalle muestra la dirección en hexadecimal y, a su lado, los bits del bus de direcciones en binario. Esto permite localizar el chip o la línea concreta que falla.
+Cuando falla la **RAM principal** o la **VRAM**, la pantalla de detalle muestra la dirección y los valores esperado/leído en hexadecimal, cada uno seguido de su representación binaria. Esto permite localizar el chip o la línea concreta que falla.
 
 ```text
 DIRECCION: 8200 B16:1000 0010 0000 0000   <- RAM, 16 bits (A15..A0)
-DIRECCION: 0208 B14:00 0010 0000 1000     <- VRAM, 14 bits (A13..A0)
+ESPERADO: 55 B8:0101 0101                 <- dato esperado, 8 bits
+LEIDO:    FF B8:1111 1111                 <- dato leído, 8 bits
 ```
 
-- **`B16`** son los 16 bits del bus de direcciones de la RAM (`A15-A0`), agrupados en nibbles.
-- **`B14`** son los 14 bits de dirección de la VRAM del TMS9918 (`A13-A0`), agrupados en nibbles.
-- El resto de pruebas no muestran este campo porque su dirección no corresponde a un bus de memoria.
+```text
+DIRECCION: 0208 B14:00 0010 0000 1000     <- VRAM, 14 bits (A13..A0)
+ESPERADO: AA B8:1010 1010
+LEIDO:    55 B8:0101 0101
+```
+
+- **`B16`**: 16 bits del bus de direcciones de la RAM (`A15-A0`).
+- **`B14`**: 14 bits de dirección de la VRAM del TMS9918 (`A13-A0`).
+- **`B8`**: 8 bits del dato esperado o leído, para comparar bit a bit.
+- Todos los valores binarios se agrupan en nibbles.
+- El resto de pruebas no muestran estos campos porque su dirección no corresponde a un bus de memoria.
 
 Ejemplo: si siempre falla el bit `A10`, el patrón binario lo hará evidente y se puede seguir la línea hasta el chip correspondiente.
 
@@ -139,8 +148,8 @@ El script ensambla `src/msx1test.asm`, rellena hasta 32 KB, calcula la suma de `
 
 ```text
 ROM   : .../build/MSX1TEST.ROM (32768 bytes)
-SUMA  : $52B9
-GUARD.: $52B9  OK
+SUMA  : $6925
+GUARD.: $6925  OK
 ```
 
 ## Validar

@@ -123,11 +123,11 @@ El objetivo es servir como herramienta de diagnóstico y reparación, no como BI
 | `$003B-$0065` | Relleno. |
 | `$0066` | `RETN` (NMI). |
 | `$0067-$00FF` | Relleno. |
-| `$0100-$199F` | Código, tablas, textos y fuente (aprox.; depende del build). |
-| `$19A0-$7FFD` | Relleno a `$00`. |
+| `$0100-$19E4` | Código, tablas, textos y fuente (aprox.; depende del build). |
+| `$19E5-$7FFD` | Relleno a `$00`. |
 | `$7FFE-$7FFF` | Checksum de 16 bits little-endian. |
 
-La fuente `FONT` empieza en `$16A0` y ocupa 768 bytes (96 caracteres × 8), por lo que el código termina alrededor de `$199F`. Quedan unos 25,6 KB libres antes del checksum.
+La fuente `FONT` empieza en `$16E4` y ocupa 768 bytes (96 caracteres × 8), por lo que el código termina alrededor de `$19E4`. Quedan unos 25,5 KB libres antes del checksum.
 
 ### 3.2 Detección de RAM
 
@@ -232,7 +232,7 @@ La fuente es `font8x8_basic` (dominio público), con el orden de bits invertido 
 
 - título `FALLO DETECTADO`;
 - prueba, código, dirección, esperado y leído;
-- en fallos de RAM (prueba 03) y VRAM (prueba 05), la dirección incluye el bus en binario: `B16` para los 16 bits de RAM y `B14` para los 14 bits de VRAM, agrupados en nibbles;
+- en fallos de RAM (prueba 03) y VRAM (prueba 05), la dirección incluye el bus en binario (`B16` para los 16 bits de RAM y `B14` para los 14 bits de VRAM) y los valores esperado/leído incluyen su byte en binario (`B8`), agrupados en nibbles;
 - causa probable (tabla `HINT_TABLE`);
 - RAM detectada y slot;
 - aviso de anotar código y dirección;
@@ -483,14 +483,14 @@ Salida actual:
 
 ```text
 ROM   : .../build/MSX1TEST.ROM (32768 bytes)
-SUMA  : $52B9
-GUARD.: $52B9  OK
+SUMA  : $6925
+GUARD.: $6925  OK
 ```
 
 SHA-256 de la imagen actual:
 
 ```text
-F09B0F339706A39099E15F269F7BA94D03E361589799919C69D52071C428807B
+3114DBC08643F0A0D47F0EE482A05A5789F20040A9FF73E835AB83C8D9731C62
 ```
 
 ### 8.3 Generadores
@@ -546,7 +546,7 @@ El emulador no soporta `port_write` en el objetivo MSX, así que los fallos se i
 | Lectura de joystick | `$0A49` | `LD A,(IX+$16)`, antes de comparar las dos lecturas del puerto 0. |
 | `T13_FINAL` | `$0B9E` | Entrada de la prueba de informe. |
 | `SHOW_DETAIL` | `$0CCC` | Pantalla de detalle. |
-| `SHOW_REPORT` | `$0DFB` | Pantalla de informe. |
+| `SHOW_REPORT` | `$0E3B` | Pantalla de informe. |
 
 **Fallo fatal de RAM:** en `T2_RAM` se escribe `$00`/`$80` en `WS_RAMBOT` (`$FF0F`/`$FF10`). La prueba empieza en `$8000`, escribe `$55` y lee `$FF`; el fallo es fatal y se detiene en `SHOW_DETAIL`.
 
@@ -554,7 +554,7 @@ El emulador no soporta `port_write` en el objetivo MSX, así que los fallos se i
 
 **Omisión por dependencia:** en `T10_KEY` se marca el estado de PSG (`$FF08`) como `FALLO` (3). Al llegar al joystick, su dependencia (PSG) no está en `PASO`, así que se marca `OMITIDO` (4).
 
-**Fallo fatal de VRAM (sintético):** el emulador no permite escribir en VRAM ni en la ROM, así que no se puede corromper un byte de VRAM desde el guion. En `T4_R` se desvía el `RET` de la prueba mediante la pila: se escribe una rutina de 24 bytes en `$FD00` que rellena `WS_ERR=1`, `WS_ADDR=$0208`, `WS_EXP=$AA`, `WS_ACT=$55`, pone `A=1` y salta a `$0F9F` (retorno de `CALL RUN_TEST`). El resultado es un fallo fatal idéntico al real, con el detalle `B14` y la parada del sistema.
+**Fallo fatal de VRAM (sintético):** el emulador no permite escribir en VRAM ni en la ROM, así que no se puede corromper un byte de VRAM desde el guion. En `T4_R` se desvía el `RET` de la prueba mediante la pila: se escribe una rutina de 24 bytes en `$FD00` que rellena `WS_ERR=1`, `WS_ADDR=$0208`, `WS_EXP=$AA`, `WS_ACT=$55`, pone `A=1` y salta a `$0FDF` (retorno de `CALL RUN_TEST`). El resultado es un fallo fatal idéntico al real, con el detalle `B14`/`B8` y la parada del sistema.
 
 ### 9.4 Resultados esperados
 
@@ -598,12 +598,12 @@ El script compila, ejecuta los cinco guiones, comprueba estados/contadores, veri
 | `docs/img/02_lista_en_curso.png` | Listado con pruebas en curso y pasadas. |
 | `docs/img/03_lista_todo_ok.png` | Listado con las 13 pruebas reales en `PASO`. |
 | `docs/img/04_informe_todo_ok.png` | Informe `TODO OK - EQUIPO CORRECTO`. |
-| `docs/img/05_fallo_fatal_ram.png` | Detalle de fallo fatal de RAM. |
+| `docs/img/05_fallo_fatal_ram.png` | Detalle de fallo fatal de RAM con bus `B16` y datos `B8`. |
 | `docs/img/06_fallo_no_fatal_joystick.png` | Detalle de fallo no fatal de joystick. |
 | `docs/img/07_informe_con_fallo.png` | Informe con una prueba fallada. |
 | `docs/img/08_lista_con_omitido.png` | Listado con joystick `OMITIDO`. |
 | `docs/img/09_informe_con_omitido.png` | Informe con una fallada y una omitida. |
-| `docs/img/10_fallo_vram_binario.png` | Detalle de fallo fatal de VRAM con bus `B14`. |
+| `docs/img/10_fallo_vram_binario.png` | Detalle de fallo fatal de VRAM con bus `B14` y datos `B8`. |
 | `docs/audio/tono_440.wav` | Captura del tono de 440 Hz. |
 
 ---
