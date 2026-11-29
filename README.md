@@ -44,8 +44,8 @@ Las dos variantes se generan desde el mismo código fuente y ejecutan exactament
 
 | Imagen | Tamaño | EPROM | Mapa | Checksum | Uso |
 |---|---:|---|---|---|---|
-| `MSX1TEST.ROM` | 32 768 B | 27C256 / 27256 | `$0000-$7FFF` | `$DE7B` en `$7FFE-$7FFF` | Variante principal. Zócalo de 32 KB. |
-| `MSX1TEST16.ROM` | 16 384 B | 27C128 | `$0000-$3FFF` | `$DD7F` en `$3FFE-$3FFF` | Equipos con zócalo nativo de 16 KB. |
+| `MSX1TEST32K.ROM` | 32 768 B | 27C256 / 27256 | `$0000-$7FFF` | `$DE7B` en `$7FFE-$7FFF` | Variante principal. Zócalo de 32 KB. |
+| `MSX1TEST16K.ROM` | 16 384 B | 27C128 | `$0000-$3FFF` | `$DD7F` en `$3FFE-$3FFF` | Equipos con zócalo nativo de 16 KB. |
 | `MSX1TEST16_32K.ROM` | 32 768 B | 27C256 / 27256 | `$0000-$7FFF` | `$DD7F` en `$3FFE-$3FFF` | Variante 16 KB rellenada con `$FF`, para emuladores y zócalos de 32 KB. |
 
 ### 27C128 en un zócalo de 32 KB
