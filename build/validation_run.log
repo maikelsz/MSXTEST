@@ -1,0 +1,64 @@
+=== MSX1 HARDWARE TESTER 64K - VALIDACION ===
+[OK]    build + checksums: 32K $DE7B / 16K $DD7F
+[OK]    secuencia completa: estados=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+[OK]    contadores todo OK: PASS=13 FAIL=0 SKIP=0
+[OK]    captura 01_lista_inicial.png: 4921 bytes
+[OK]    captura 02_lista_en_curso.png: 4951 bytes
+[OK]    captura 03_lista_todo_ok.png: 4901 bytes
+[OK]    captura 04_informe_todo_ok.png: 2945 bytes
+[OK]    secuencia completa 32K: estados=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+[OK]    contadores 32K todo OK: PASS=13 FAIL=0 SKIP=0
+[OK]    RAM 32K detectada: size=32K bot=$8000 top=$FFFF slot=0
+[OK]    secuencia completa 64K: estados=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+[OK]    contadores 64K todo OK: PASS=13 FAIL=0 SKIP=0
+[OK]    RAM 64K detectada: size=64K bot=$0000 top=$FFFF slot=1
+[OK]    captura informe 64K: 2941 bytes
+[OK]    inyeccion en T2_RAM: PC 0x0563 y SHOW_DETAIL
+[OK]    fallo fatal RAM: estado RAM=3 FAIL=1 FATAL=1
+[OK]    captura fallo fatal: 3490 bytes
+[OK]    inyeccion en RAM64_VERIFY: PC 0xF0DF y SHOW_DETAIL
+[OK]    fallo fatal RAM64: estado RAM=3 size=64K ERR=1 FATAL=1
+[OK]    detalle RAM64: ADDR=$0300 EXP=$55 ACT=$00
+[OK]    captura fallo RAM64: 3490 bytes
+[OK]    inyeccion en T11_JOY: PC 0x0B63 y SHOW_REPORT
+[OK]    fallo no fatal joystick: estado JOY=3 PASS=12 FAIL=1 SKIP=0
+[OK]    captura fallo no fatal: 3173 bytes
+[OK]    captura informe con fallo: 2939 bytes
+[OK]    inyeccion antes de T10: PC 0x0ADF, T13_FINAL y SHOW_REPORT
+[OK]    dependencia omitida: PSG=3 JOY=4 PASS=11 FAIL=1 SKIP=1
+[OK]    captura lista con omitido: 5051 bytes
+[OK]    captura informe con omitido: 2917 bytes
+[OK]    inyeccion en T4_VRAM: PC 0x07C9 y SHOW_DETAIL
+[OK]    fallo fatal VRAM: estado VRAM=3 FAIL=1 FATAL=1
+[OK]    detalle VRAM sintetico: ERR=1 ADDR=$0208 EXP=$AA ACT=$55
+[OK]    captura fallo VRAM: 3462 bytes
+[OK]    captura de audio: 1228844 bytes
+[OK]    tono 440 Hz: RESULT   : TONO CORRECTO
+[OK]    16K secuencia completa: estados=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+[OK]    16K contadores todo OK: PASS=13 FAIL=0 SKIP=0
+[OK]    16K RAM detectada: size=16K bot=$C000 top=$FFFF slot=0
+[OK]    captura 19_16k_lista.png: 4881 bytes
+[OK]    captura 20_16k_informe.png: 2945 bytes
+[OK]    16K secuencia completa 32K: estados=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+[OK]    16K contadores 32K: PASS=13 FAIL=0 SKIP=0
+[OK]    16K RAM 32K detectada: size=32K bot=$8000 top=$FFFF slot=0
+[OK]    16K secuencia completa 64K: estados=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1]
+[OK]    16K contadores 64K: PASS=13 FAIL=0 SKIP=0
+[OK]    16K RAM 64K detectada: size=64K bot=$0000 top=$FFFF slot=1
+[OK]    captura 21_16k_informe_64k.png: 2941 bytes
+[OK]    16K inyeccion en T2_RAM: PC 0x0563 y SHOW_DETAIL
+[OK]    16K fallo fatal RAM: estado RAM=3 FAIL=1 FATAL=1
+[OK]    16K inyeccion en RAM64_VERIFY: PC 0xF0DF y SHOW_DETAIL
+[OK]    16K fallo fatal RAM64: estado RAM=3 size=64K ERR=1 FATAL=1
+[OK]    16K detalle RAM64: ADDR=$0300 EXP=$55 ACT=$00
+[OK]    16K inyeccion en T11_JOY: PC 0x0B63 y SHOW_REPORT
+[OK]    16K fallo no fatal joystick: estado JOY=3 PASS=12 FAIL=1 SKIP=0
+[OK]    16K inyeccion antes de T10: PC 0x0ADF, T13_FINAL y SHOW_REPORT
+[OK]    16K dependencia omitida: PSG=3 JOY=4 PASS=11 FAIL=1 SKIP=1
+[OK]    16K inyeccion en T4_VRAM: PC 0x07C9 y SHOW_DETAIL
+[OK]    16K fallo fatal VRAM: estado VRAM=3 FAIL=1 FATAL=1
+[OK]    16K detalle VRAM sintetico: ERR=1 ADDR=$0208 EXP=$AA ACT=$55
+[OK]    16K captura de audio: 1228844 bytes
+[OK]    16K tono 440 Hz: RESULT   : TONO CORRECTO
+
+RESULTADO: TODO OK
