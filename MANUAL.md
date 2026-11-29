@@ -1,10 +1,12 @@
-# MSX1 Hardware Tester 32K — Manual mínimo de usuario
+# MSX1 Hardware Tester 64K — Manual mínimo de usuario
 
 ## Contenido
 
 - [1. Qué es](#1-qué-es)
 - [2. Qué necesitas](#2-qué-necesitas)
 - [3. Grabar la EPROM](#3-grabar-la-eprom)
+  - [3.1 Variante de 32 KB](#31-variante-de-32-kb)
+  - [3.2 Variante de 16 KB](#32-variante-de-16-kb)
 - [4. Instalar la EPROM](#4-instalar-la-eprom)
 - [5. Encender y esperar](#5-encender-y-esperar)
 - [6. Leer la pantalla](#6-leer-la-pantalla)
@@ -22,23 +24,27 @@
 
 ## 1. Qué es
 
-Una ROM de diagnóstico para **MSX1** que sustituye por completo a la BIOS y al BASIC. Al encender, el equipo ejecuta solo el tester: no arranca BASIC, no pide teclado y no necesita ninguna pulsación. Muestra una lista de 14 pruebas, las ejecuta en orden y termina con un informe.
+Una ROM de diagnóstico para **MSX1** que sustituye por completo a la BIOS y al BASIC. Al encender, el equipo ejecuta solo el tester: no arranca BASIC, no pide teclado y no necesita ninguna pulsación. Muestra una lista de 14 pruebas, las ejecuta en orden y termina con un informe. Se distribuye en dos variantes equivalentes, **32 KB** (EPROM 27C256/27256) y **16 KB** (EPROM 27C128), y detecta y prueba la RAM principal de equipos de **16, 32 y 64 KB**.
 
 > **Importante:** esta ROM no es un BIOS utilizable para el día a día. Para volver a usar el MSX con BASIC hay que reinstalar la ROM original.
 
 ## 2. Qué necesitas
 
-- Un MSX1 con la ROM principal (BIOS + BASIC, 32 KB) en zócalo.
-- Una EPROM **27C256** o **27256** de 32 KB.
+- Un MSX1 con la ROM principal (BIOS + BASIC, 32 KB) en zócalo y **16, 32 o 64 KB de RAM**.
+- Una EPROM **27C256** o **27256** de 32 KB, o una **27C128** de 16 KB.
 - Una grabadora de EPROM y un borrador UV si la EPROM es reutilizable.
 - Destornilladores y precauciones antiestáticas habituales.
 - **No hace falta teclado, joystick ni monitor especial.** Basta con la salida de vídeo normal del MSX.
 
+> La variante de 16 KB está pensada para equipos con zócalo nativo de 16 KB. Si el zócalo es de 32 KB, usa la variante de 32 KB o la imagen de 16 KB rellenada en un 27C256 (ver [3.2](#32-variante-de-16-kb)).
+
 ## 3. Grabar la EPROM
+
+### 3.1 Variante de 32 KB
 
 - Archivo: `build/MSX1TEST.ROM`.
 - Tamaño exacto: **32 768 bytes**.
-- Checksum de la imagen: **`$6925`** (el build lo recalcula y lo verifica).
+- Checksum de la imagen: **`$DE7B`** (el build lo recalcula y lo verifica).
 - En la grabadora:
   - tipo de EPROM: **27C256** (o 27256);
   - offset de carga: **0**;
@@ -46,7 +52,28 @@ Una ROM de diagnóstico para **MSX1** que sustituye por completo a la BIOS y al 
   - sin relleno adicional;
   - verificar después de grabar.
 
-Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben ser `25 69` (checksum little-endian en `$7FFE-$7FFF`).
+Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben ser `7B DE` (checksum little-endian en `$7FFE-$7FFF`).
+
+### 3.2 Variante de 16 KB
+
+- Archivo: `build/MSX1TEST16.ROM`.
+- Tamaño exacto: **16 384 bytes**.
+- Checksum de la imagen: **`$DD7F`** (el build lo recalcula y lo verifica).
+- En la grabadora:
+  - tipo de EPROM: **27C128**;
+  - offset de carga: **0**;
+  - sin byteswap;
+  - sin relleno adicional;
+  - verificar después de grabar.
+
+Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben ser `7F DD` (checksum little-endian en `$3FFE-$3FFF`).
+
+**Zócalos de 32 KB.** El 27C128 no es directamente compatible con un zócalo de 27C256: en el 27C128 el pin 27 es `/PGM`, mientras que en el 27C256 es `A14`. Para un zócalo de 32 KB:
+
+1. Usa un **adaptador 27C128 → 27C256** que lleve `/PGM` y `VPP` a VCC, o
+2. graba `build/MSX1TEST16_32K.ROM` (32 768 bytes, mitad superior a `$FF`) en un **27C256**.
+
+No insertes un 27C128 directamente en un zócalo de 32 KB sin adaptación.
 
 ## 4. Instalar la EPROM
 
@@ -59,6 +86,8 @@ Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben s
 
 > Guarda la ROM original en un sitio seguro y protegido de la electricidad estática.
 
+> **Zócalo de 32 KB:** si usas la variante de 16 KB, comprueba que el zócalo es nativo de 16 KB o utiliza el adaptador/27C256 descrito en [3.2](#32-variante-de-16-kb). La variante de 32 KB no necesita adaptador.
+
 ## 5. Encender y esperar
 
 - Enciende el MSX. **No pulses ninguna tecla.**
@@ -66,7 +95,7 @@ Si la grabadora muestra el buffer en hexadecimal, los dos últimos bytes deben s
 - El tester va ejecutando las pruebas y actualizando el estado.
 - Al final se queda en la pantalla de **INFORME FINAL**. El equipo no vuelve a BASIC.
 
-Duración aproximada: **10–15 segundos** (depende del modelo y del tiempo de las pruebas). En el emulador, la secuencia completa son 600 frames (~10 s a 60 Hz).
+Duración aproximada: **10–15 segundos** en equipos de 16/32 KB y **hasta unos 30 segundos** en equipos de 64 KB (la fase baja de RAM añade tiempo). En el emulador, la secuencia completa son 600 frames (~10 s) en 16 KB y 1800 frames (~30 s) en 64 KB.
 
 ## 6. Leer la pantalla
 
@@ -107,7 +136,7 @@ Cuando una prueba falla, el tester muestra una pantalla con:
 | `ESPERADO` | Valor que se esperaba leer (hexadecimal). En RAM y VRAM incluye también su binario `B8`. |
 | `LEIDO` | Valor que se leyó realmente (hexadecimal). En RAM y VRAM incluye también su binario `B8`. |
 | `CAUSA PROBABLE` | Pista de reparación. |
-| `RAM` | RAM detectada y slot. Ejemplo: `16K SLOT 0`. |
+| `RAM` | RAM detectada y slot. Ejemplo: `16K SLOT 0`, `32K SLOT 1` o `64K SLOT 1`. |
 | `ANOTE CODIGO Y DIRECCION` | Recordatorio para la reparación. |
 
 Al final de la pantalla:
@@ -131,17 +160,31 @@ ESPERADO: AA B8:1010 1010
 LEIDO:    55 B8:0101 0101
 ```
 
+En una máquina de 64 KB, un fallo en la mitad baja se muestra así:
+
+```text
+DIRECCION: 0300 B16:0000 0011 0000 0000   <- RAM baja, 16 bits (A15..A0)
+ESPERADO: 55 B8:0101 0101
+LEIDO:    00 B8:0000 0000
+```
+
 - **`B16`**: 16 bits del bus de direcciones de la RAM. Sirve para localizar el chip o la línea que falla.
 - **`B14`**: 14 bits de dirección de la VRAM del TMS9918. Sirve para localizar el chip de VRAM.
 - **`B8`**: 8 bits del dato esperado o leído. Permite ver qué bit concreto difiere.
 
 ![Fallo fatal de VRAM con bus B14](docs/img/10_fallo_vram_binario.png)
 
+![Fallo fatal de RAM en la mitad baja de 64 KB](docs/img/12_fallo_ram_64k.png)
+
 Ejemplo: si el bit `A10` aparece invertido o fijo, se puede seguir esa línea en el esquema y comprobar el chip correspondiente.
 
 ### 6.3 Informe final
 
 ![Informe final todo OK](docs/img/04_informe_todo_ok.png)
+
+En una máquina de 64 KB, el informe muestra `RAM: 64K SLOT n`:
+
+![Informe final en máquina de 64 KB](docs/img/11_informe_64k.png)
 
 El informe muestra:
 
@@ -160,9 +203,9 @@ El informe muestra:
 
 | # | Prueba | Qué comprueba | Fatal |
 |---|---|---|---|
-| 01 | ROM / arranque | Suma de comprobación de la ROM y lectura de `$0000-$7FFD`. | Sí |
+| 01 | ROM / arranque | Suma de comprobación de la ROM (`$0000-$7FFD` en 32K, `$0000-$3FFD` en 16K). | Sí |
 | 02 | CPU Z80 | 18 subpruebas de instrucciones, flags, pila, registros alternativos, DAA, EXX, etc. | Sí |
-| 03 | RAM principal | Patrones `$55`, `$AA`, `$00`, `$FF` y líneas de dirección en la RAM detectada. | Sí |
+| 03 | RAM principal | Patrones `$55`, `$AA`, `$00`, `$FF` y líneas de dirección. Primero la mitad alta; si pasa, comprueba y prueba la mitad baja para confirmar 16, 32 o 64 KB. | Sí |
 | 04 | VDP presencia | El flag de VBlank del VDP cambia de 0 a 1. | Sí |
 | 05 | VRAM 16K | Escritura y lectura de los 16 KB de VRAM con patrón `L XOR H`. | Sí |
 | 06 | VDP modo 0 | Modo texto: nombre, patrón y color de un carácter. | No |
@@ -183,7 +226,7 @@ La pantalla de detalle muestra el código en decimal. Esta tabla permite interpr
 
 | Código | Significado |
 |---|---|
-| 1 | La suma de comprobación de la ROM no coincide con la guardada en `$7FFE-$7FFF`. Revisar la EPROM, el zócalo o volver a grabar. |
+| 1 | La suma de comprobación de la ROM no coincide con la guardada en `$7FFE-$7FFF` (32K) o `$3FFE-$3FFF` (16K). Revisar la EPROM, el zócalo o volver a grabar. |
 
 ### 02 CPU Z80
 
@@ -220,7 +263,7 @@ Cada código corresponde a una subprueba. Un fallo aquí suele indicar CPU defec
 | 4 | Fallo con el patrón `$FF`. |
 | 5 | Fallo en la prueba de líneas de dirección (`valor = L XOR H`). |
 
-La dirección del fallo y los valores esperado/leído aparecen en pantalla. Revisar los chips de RAM y sus conexiones.
+La dirección del fallo y los valores esperado/leído aparecen en pantalla. En equipos de 64 KB, los fallos de la mitad baja se muestran en el rango `$0200-$81FF`. Revisar los chips de RAM y sus conexiones.
 
 ### 04 VDP presencia
 
@@ -290,7 +333,7 @@ Si el equipo suena pero esta prueba falla, puede que el PSG de esa máquina est�
 |---|---|
 | 1 | La firma de ROM en `$0000` no es `$C3` (JP). |
 | 2 | El registro de slots (`$A8`) no devuelve el valor escrito. |
-| 3 | No se encontró el bit de slot de la RAM de 32 KB. |
+| 3 | No se encontró el bit de slot de la RAM de 32 KB o 64 KB. |
 
 ### 14 Informe final
 
@@ -309,7 +352,7 @@ No genera fallo propio; solo resume.
 | No aparece nada en pantalla | EPROM mal orientada, patillas dobladas, mal contacto, fuente de alimentación, VDP o RAM. |
 | Pantalla con caracteres basura | EPROM mal grabada, velocidad de acceso incorrecta, zócalo, VDP/VRAM. |
 | `FALLO` en ROM con código 1 | Volver a grabar la EPROM y verificar; comprobar el zócalo. |
-| `FALLO` fatal en RAM | Revisar chips de RAM, soldaduras y líneas de dirección/datos. Anotar dirección y valores. |
+| `FALLO` fatal en RAM | Revisar chips de RAM, soldaduras y líneas de dirección/datos. Anotar dirección y valores. En 64 KB, las direcciones `$0200-$81FF` corresponden a la mitad baja. |
 | `FALLO` fatal en VDP/VRAM | Revisar VDP, VRAM, reloj y conexiones. |
 | `FALLO` en teclado sin teclado conectado | Es no fatal. Puede deberse a líneas flotantes; revisar pull-ups o el conector. |
 | `FALLO` en PSG pero se oye el tono | Posible PSG solo de escritura; el fallo es no fatal. |
@@ -319,10 +362,14 @@ No genera fallo propio; solo resume.
 
 ## 11. Datos técnicos
 
-- **ROM:** 32 768 bytes, mapeada en `$0000-$7FFF` (sustituye BIOS + BASIC).
-- **Checksum:** suma de 16 bits de `$0000-$7FFD`, guardada little-endian en `$7FFE-$7FFF`. Imagen actual: **`$6925`**.
+- **ROM de 32 KB:** 32 768 bytes, mapeada en `$0000-$7FFF` (sustituye BIOS + BASIC).
+- **ROM de 16 KB:** 16 384 bytes, mapeada en `$0000-$3FFF` (sustituye la BIOS; el área BASIC no se usa).
+- **Checksum 32K:** suma de 16 bits de `$0000-$7FFD`, guardada little-endian en `$7FFE-$7FFF`. Imagen actual: **`$DE7B`**.
+- **Checksum 16K:** suma de 16 bits de `$0000-$3FFD`, guardada little-endian en `$3FFE-$3FFF`. Imagen actual: **`$DD7F`**.
 - **VDP:** modo texto 40×24, tabla de nombres `$1800`, patrones `$0000`, color `$2000`, fuente en `$0100`.
-- **RAM:** detección automática de 16 KB altos (`$C000-$FFFF`), 16 KB bajos (`$8000-$BFFF`) o 32 KB (`$8000-$FFFF`).
+- **RAM:** detección automática al arrancar de 16 KB altos (`$C000-$FFFF`), 16 KB bajos (`$8000-$BFFF`) o 32 KB (`$8000-$FFFF`). Durante la prueba 03 se comprueba si hay 64 KB (`$0000-$FFFF`) y se actualiza el informe.
+- **Cobertura RAM 64 KB:** 63 KB, desde `$0200` hasta `$FDFF`. Se excluyen 512 bytes al inicio (`$0000-$01FF`, margen de seguridad) y 512 al final (`$FE00-$FFFF`, pila y área de trabajo).
+- **Rutina de 64 KB:** se copia a `$F000`, dentro de la mitad alta ya verificada, y se ejecuta con las cuatro páginas mapeadas a RAM. No se copia código a RAM sin probar.
 - **Pila:** en la parte alta de la RAM detectada.
 - **Área de trabajo:** en `RAMTOP-$100`.
 - **Tono PSG:** 440,4 Hz (periodo `$00FE`), aproximadamente 1 segundo.
@@ -331,19 +378,51 @@ No genera fallo propio; solo resume.
 
 ## 12. Evidencias y validación
 
-La ROM se ha ejecutado en **emu198x-msx v0.48.5** (base de pruebas de desarrollo), **openMSX** y **blueMSX**. La validación automática se ejecuta sobre emu198x-msx (modelo Sony HB-10P, 16 KB RAM, VDP TMS9918, PSG AY-3-8910):
+La **variante de 32 KB** se ha ejecutado en **emu198x-msx 0.48.5** (base de pruebas de desarrollo), **openMSX 16.0** y **blueMSX 2.8.2**. La validación automática se ejecuta sobre emu198x-msx con tres modelos:
 
-- secuencia completa con las 13 pruebas reales en `PASO`;
-- informe final `TODO OK - EQUIPO CORRECTO`;
+- **Sony HB-10P**, 16 KB de RAM: 13 pruebas reales en `PASO` e informe `TODO OK - EQUIPO CORRECTO` con `RAM: 16K SLOT 0`.
+- **Yamaha CX5M**, 32 KB de RAM: 13 pruebas en `PASO`; la comprobación de 64 KB se descarta correctamente y el informe muestra `RAM: 32K SLOT 0`.
+- **Mitsubishi ML-F80**, 64 KB de RAM: 13 pruebas en `PASO`; el informe muestra `RAM: 64K SLOT 1`.
+
+La comprobación cruzada en openMSX y blueMSX repite la secuencia completa de la variante de 32 KB con 16, 32 y 64 KB:
+
+| Emulador | Versión | Modelo | RAM | Informe | Captura |
+|---|---|---:|---:|---|---|
+| openMSX | 16.0 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/14_openmsx_16k.png` |
+| openMSX | 16.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/15_openmsx_32k.png` |
+| openMSX | 16.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/13_openmsx_64k.png` |
+| blueMSX | 2.8.2 | Philips VG-8000 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/16_bluemsx_16k.png` |
+| blueMSX | 2.8.2 | Yamaha CX5M-1 | 32 KB | `RAM: 32K SLOT 3` | `docs/img/17_bluemsx_32k.png` |
+| blueMSX | 2.8.2 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/18_bluemsx_64k.png` |
+
+En todas las combinaciones de la variante de 32 KB el informe fue `TODO OK - EQUIPO CORRECTO`, con 13 pruebas en `PASO`, 0 falladas y 0 omitidas. Solo se sustituyó la BIOS de cada máquina por la ROM del tester; no se alteró el tamaño de RAM del modelo. En blueMSX 2.8.2 la máquina `MSX - Sony HB-10P` declara 64 KB, por lo que la configuración de 16 KB se probó con **Philips VG-8000** (16 KB nativos).
+
+La **variante de 16 KB** se validó en emu198x-msx 0.48.5 y se comprobó en openMSX 16.0 y blueMSX 2.8.2 con configuraciones de 16, 32 y 64 KB. Como estos emuladores exigen una BIOS de 32 KB, se usó `MSX1TEST16_32K.ROM`, que conserva el checksum en `$3FFE-$3FFF` y rellena la mitad superior con `$FF`.
+
+| Emulador | Versión | Modelo | RAM | Informe | Captura |
+|---|---|---:|---:|---|---|
+| emu198x-msx | 0.48.5 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/20_16k_informe.png` |
+| emu198x-msx | 0.48.5 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | validación automática |
+| emu198x-msx | 0.48.5 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/21_16k_informe_64k.png` |
+| openMSX | 16.0 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/22_openmsx_16k_variant.png` |
+| openMSX | 16.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/23_openmsx_32k_variant.png` |
+| openMSX | 16.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/24_openmsx_64k_variant.png` |
+| blueMSX | 2.8.2 | Philips VG-8000 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/25_bluemsx_16k_variant.png` |
+| blueMSX | 2.8.2 | Yamaha CX5M-1 | 32 KB | `RAM: 32K SLOT 3` | `docs/img/26_bluemsx_32k_variant.png` |
+| blueMSX | 2.8.2 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/27_bluemsx_64k_variant.png` |
+
+Las capturas `19`–`28` documentan el listado y los informes de esta variante, incluido el título `MSX1 HARDWARE TESTER 16K`.
+
+Además se comprueba:
+
 - fallo fatal de RAM inyectado: detalle y parada, con bus `B16` y datos `B8`;
+- fallo fatal en la mitad baja de 64 KB (dirección `$0300`): detalle y parada;
 - fallo no fatal de joystick inyectado: detalle, continuación e informe con fallo;
 - omisión por dependencia: PSG falla → joystick `OMITIDO`;
 - fallo fatal de VRAM inyectado de forma sintética: detalle con bus `B14` y datos `B8`;
 - audio capturado y medido en **440,37 Hz**.
 
-openMSX y blueMSX se usaron como comprobación cruzada: la ROM también arranca y ejecuta la secuencia en esos emuladores.
-
-Capturas en [`docs/img/`](docs/img/) y audio en [`docs/audio/tono_440.wav`](docs/audio/tono_440.wav). La validación reproducible está en [`validation/run_all.py`](validation/run_all.py).
+openMSX 16.0 y blueMSX 2.8.2 se usaron como comprobación cruzada de las dos variantes: ambas arrancan y ejecutan la secuencia completa en esos emuladores, con 16, 32 y 64 KB. En total son 18 combinaciones (dos variantes × tres emuladores × tres tamaños), todas con 13 pruebas en `PASO` e informe `TODO OK - EQUIPO CORRECTO`. Las capturas `13`–`18` de [`docs/img/`](docs/img/) documentan los informes de 16, 32 y 64 KB de la variante de 32 KB; las capturas `19`–`28`, la variante de 16 KB, incluido su título. El audio está en [`docs/audio/tono_440.wav`](docs/audio/tono_440.wav). La validación reproducible está en [`validation/run_all.py`](validation/run_all.py).
 
 ## 13. Seguridad
 

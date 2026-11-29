@@ -1,8 +1,8 @@
-# MSX1 Hardware Tester 32K — Documentación de desarrollo
+# MSX1 Hardware Tester 64K — Documentación de desarrollo
 
-**Versión:** 1.0.0  
-**Fecha:** 2026-11-28  
-**Estado:** implementado, compilado y validado en emu198x-msx, openMSX y blueMSX; pendiente de prueba en hardware real.
+**Versión:** 1.1.0  
+**Fecha:** 2026-11-29  
+**Estado:** implementado, compilado y validado en emu198x-msx 0.48.5 con las variantes de 32 KB y 16 KB en 16, 32 y 64 KB; ambas variantes se comprobaron también en openMSX 16.0 y blueMSX 2.8.2. Pendiente de prueba en hardware real.
 
 ---
 
@@ -52,7 +52,9 @@
   - [9.4 Resultados esperados](#94-resultados-esperados)
   - [9.5 Comprobación del tono](#95-comprobación-del-tono)
   - [9.6 Validación completa](#96-validación-completa)
-  - [9.7 Evidencias](#97-evidencias)
+  - [9.7 Comprobación cruzada en openMSX y blueMSX](#97-comprobación-cruzada-en-openmsx-y-bluemsx)
+  - [9.8 Evidencias](#98-evidencias)
+  - [9.9 Variante de 16 KB](#99-variante-de-16-kb)
 - [10. Limitaciones y consideraciones para hardware real](#10-limitaciones-y-consideraciones-para-hardware-real)
 - [11. Posibles mejoras](#11-posibles-mejoras)
 - [12. Referencias](#12-referencias)
@@ -63,8 +65,9 @@
 
 El proyecto implementa una ROM de diagnóstico para **MSX1** que sustituye por completo a la ROM principal (BIOS + BASIC). La ROM:
 
-- ocupa **32 KB** y se mapea en `$0000-$7FFF`;
+- se distribuye en dos variantes equivalentes: **32 KB** en `$0000-$7FFF` (EPROM 27C256/27256) y **16 KB** en `$0000-$3FFF` (EPROM 27C128);
 - arranca sin BIOS, sin BASIC y sin teclado;
+- detecta y prueba la RAM principal de **16, 32 o 64 KB**;
 - ejecuta **13 pruebas reales** y una pantalla final de informe;
 - muestra el listado completo antes de empezar y actualiza cada estado;
 - respeta dependencias entre pruebas;
@@ -82,14 +85,15 @@ El objetivo es servir como herramienta de diagnóstico y reparación, no como BI
 
 | Archivo | Contenido |
 |---|---|
-| `src/msx1test.asm` | Punto de entrada, vectores de reset/IRQ/NMI, tamaño de 32K y reserva del checksum. |
+| `src/msx1test.asm` | Punto de entrada de la variante de 32 KB, vectores de reset/IRQ/NMI, tamaño de 32K y reserva del checksum. |
+| `src/msx1test16.asm` | Punto de entrada de la variante de 16 KB para 27C128: mismo código, tamaño de 16K y checksum en `$3FFE-$3FFF`. |
 | `src/hw.asm` | Arranque, detección de RAM, configuración del PPI, rutinas VDP, PSG, joystick, impresión y retardos. |
-| `src/tests.asm` | Las 14 rutinas de prueba y el manejador de interrupción del VDP. |
+| `src/tests.asm` | Las 14 rutinas de prueba, la rutina de comprobación de 64 KB y el manejador de interrupción del VDP. |
 | `src/ui.asm` | Listado, celdas de estado, pantalla de detalle, informe final y bucle principal. |
 | `src/data.asm` | Tablas de dependencias/fatalidad, textos, mensajes, pistas y datos del VDP. |
 | `src/list.asm` | Nombres y líneas del listado. Generado por `tools/make_list.py`. |
 | `src/font.asm` | Fuente 8×8 para ASCII `$20-$7F`. Generada por `tools/make_font.py`. |
-| `tools/build.py` | Ensambla, rellena a 32 KB, calcula el checksum y verifica la imagen. |
+| `tools/build.py` | Ensambla las dos variantes, rellena cada una hasta su tamaño, calcula y verifica sus checksums; genera también la imagen de 16 KB rellenada a 32 KB. |
 | `tools/check_tone.py` | Analiza un WAV y mide la frecuencia del tono del PSG. |
 | `validation/run_all.py` | Validación completa y reproducible en emulador. |
 | `validation/*.json` | Guiones de ejecución, capturas e inyección de fallos. |
@@ -106,6 +110,7 @@ El objetivo es servir como herramienta de diagnóstico y reparación, no como BI
    - si no se encuentra RAM, se salta a `NO_RAM`.
 5. Con RAM válida se coloca la pila en `RAMTOP`, se fija `IX=RAMTOP-$100` y se rellena el área de trabajo.
 6. `IM 1`, inicialización del VDP en modo texto y salto a `MAIN`.
+7. Durante la prueba 03, si la máquina arrancó como 32 KB, se ejecuta la comprobación de 64 KB; si tiene 64 KB, se actualizan `WS_RAMSIZE`, `WS_RAMBOT` y `WS_RAMTOP` antes de continuar.
 
 `NO_RAM` es una ruta de emergencia que **no usa pila ni `CALL`**: inicializa el VDP, copia la fuente, escribe `NO SE DETECTA RAM - SISTEMA BLOQUEADO` y queda en `HALT`.
 
@@ -115,6 +120,8 @@ El objetivo es servir como herramienta de diagnóstico y reparación, no como BI
 
 ### 3.1 ROM
 
+La variante de 32 KB se mapea en `$0000-$7FFF`:
+
 | Rango | Uso |
 |---|---|
 | `$0000-$0002` | `JP INIT` (firma `$C3` que comprueba la prueba de slots). |
@@ -123,22 +130,47 @@ El objetivo es servir como herramienta de diagnóstico y reparación, no como BI
 | `$003B-$0065` | Relleno. |
 | `$0066` | `RETN` (NMI). |
 | `$0067-$00FF` | Relleno. |
-| `$0100-$19E4` | Código, tablas, textos y fuente (aprox.; depende del build). |
-| `$19E5-$7FFD` | Relleno a `$00`. |
+| `$0100-$1AFD` | Código, tablas, textos y fuente (aprox.; depende del build). |
+| `$1AFE-$7FFD` | Relleno a `$00`. |
 | `$7FFE-$7FFF` | Checksum de 16 bits little-endian. |
 
-La fuente `FONT` empieza en `$16E4` y ocupa 768 bytes (96 caracteres × 8), por lo que el código termina alrededor de `$19E4`. Quedan unos 25,5 KB libres antes del checksum.
+La variante de 16 KB se mapea en `$0000-$3FFF`:
+
+| Rango | Uso |
+|---|---|
+| `$0000-$0002` | `JP INIT`. |
+| `$0003-$0037` | Relleno. |
+| `$0038-$003A` | `JP IRQ_HANDLER`. |
+| `$003B-$0065` | Relleno. |
+| `$0066` | `RETN` (NMI). |
+| `$0067-$00FF` | Relleno. |
+| `$0100-$1AFD` | Mismo código, tablas, textos y fuente que la variante de 32 KB. |
+| `$1AFE-$3FFD` | Relleno a `$00`. |
+| `$3FFE-$3FFF` | Checksum de 16 bits little-endian. |
+
+En ambas variantes la fuente `FONT` empieza en `$17FE` y ocupa 768 bytes (96 caracteres × 8), por lo que el código termina en `$1AFE`. La variante de 32 KB deja unos 25,2 KB libres antes del checksum; la de 16 KB, unos 9,2 KB. El código es el mismo; solo cambian el tamaño de la imagen, la posición del checksum y los textos de título/versión (`32K` o `16K`).
 
 ### 3.2 Detección de RAM
 
-| Caso | Rango | Pila | IX | `WS_RAMSIZE` |
-|---|---|---|---|---|
-| 32 KB | `$8000-$FFFF` | `$FFFF` | `$FEFF` | 32 |
-| 16 KB altos | `$C000-$FFFF` | `$FFFF` | `$FEFF` | 16 |
-| 16 KB bajos | `$8000-$BFFF` | `$BFFF` | `$BEFF` | 16 |
-| Sin RAM | — | — | — | — |
+| Caso | Rango | Pila | IX | `WS_RAMSIZE` | Cuándo |
+|---|---|---|---|---|---|
+| 32 KB | `$8000-$FFFF` | `$FFFF` | `$FEFF` | 32 | Arranque. |
+| 16 KB altos | `$C000-$FFFF` | `$FFFF` | `$FEFF` | 16 | Arranque. |
+| 16 KB bajos | `$8000-$BFFF` | `$BFFF` | `$BEFF` | 16 | Arranque. |
+| 64 KB | `$0000-$FFFF` | `$FFFF` | `$FEFF` | 64 | Prueba 03, tras verificar la mitad alta. |
+| Sin RAM | — | — | — | — | Arranque. |
 
-La detección usa los patrones `$55`/`$AA` y una comprobación de pila (`PUSH`/`POP`). El modelo validado (Sony HB-10P) entra por el caso de 16 KB altos, con `IX=$FEFF`.
+La detección inicial usa los patrones `$55`/`$AA` y una comprobación de pila (`PUSH`/`POP`). El modelo Sony HB-10P entra por el caso de 16 KB altos, con `IX=$FEFF`; el Yamaha CX5M entra por 32 KB y el Mitsubishi ML-F80 se detecta como 32 KB y se amplía a 64 KB durante la prueba 03.
+
+**Estrategia de 64 KB.** La ROM ocupa las páginas 0 y 1, así que la mitad baja no se puede probar directamente. El orden es deliberadamente conservador:
+
+1. La prueba 03 verifica primero la mitad alta (`$8200-$FDFF` en un equipo de 32/64 KB) con cuatro patrones y líneas de dirección.
+2. Solo si esa fase pasa, `RAM64_CHECK` copia `RAM64_CODE` a `$F000`, zona que acaba de ser verificada. Nunca se copia código a RAM sin probar.
+3. La rutina mapea las cuatro páginas al slot de RAM y comprueba firmas en `$0000`/`$0001` y `$7FFE`/`$7FFF`.
+4. Si las firmas pasan, marca `WS_RAMSIZE=64`, `WS_RAMBOT=$0000`, `WS_RAMTOP=$FFFF` y prueba `$0200-$81FF` con los cuatro patrones y la prueba `L XOR H`.
+5. Restaura las páginas 0–1 al slot 0 y devuelve `A=0` (64 KB OK), `A=1` (fallo) o `A=2` (no hay 64 KB).
+
+En un equipo de 16 KB no se intenta la fase de 64 KB. En uno de 32 KB, la firma de `$0000` falla y la rutina devuelve `A=2`, por lo que el informe sigue mostrando 32 KB. La cobertura total en 64 KB es de **63 KB** (`$0200-$FDFF`): quedan fuera `$0000-$01FF` (margen de seguridad) y `$FE00-$FFFF` (pila y área de trabajo).
 
 ### 3.3 Área de trabajo
 
@@ -168,7 +200,7 @@ La detección usa los patrones `$55`/`$AA` y una comprobación de pila (`PUSH`/`
 | 40 | `WS_KB` | 9 | Primera lectura de la matriz de teclado. |
 | 49 | `WS_KB2` | 9 | Segunda lectura de la matriz. |
 
-Con `IX=$FEFF` (caso de 16 KB altos), la tabla de estados ocupa `$FEFF-$FF0C` y los contadores quedan en `$FF1D-$FF20`. La validación lee 40 bytes desde `$FEFF` para comprobar estados y contadores.
+Con `IX=$FEFF` (casos de 16 KB altos, 32 KB y 64 KB), la tabla de estados ocupa `$FEFF-$FF0C` y los contadores quedan en `$FF1D-$FF20`. La validación lee 40 bytes desde `$FEFF` para comprobar estados y contadores. En 64 KB, `WS_RAMBOT`/`WS_RAMTOP` pasan a `$0000`/`$FFFF`, pero `IX` y la pila siguen en `$FEFF`/`$FFFF`.
 
 ---
 
@@ -232,7 +264,7 @@ La fuente es `font8x8_basic` (dominio público), con el orden de bits invertido 
 
 - título `FALLO DETECTADO`;
 - prueba, código, dirección, esperado y leído;
-- en fallos de RAM (prueba 03) y VRAM (prueba 05), la dirección incluye el bus en binario (`B16` para los 16 bits de RAM y `B14` para los 14 bits de VRAM) y los valores esperado/leído incluyen su byte en binario (`B8`), agrupados en nibbles;
+- en fallos de RAM (prueba 03) y VRAM (prueba 05), la dirección incluye el bus en binario (`B16` para los 16 bits de RAM y `B14` para los 14 bits de VRAM) y los valores esperado/leído incluyen su byte en binario (`B8`), agrupados en nibbles; los fallos de la mitad baja de 64 KB también usan `B16`;
 - causa probable (tabla `HINT_TABLE`);
 - RAM detectada y slot;
 - aviso de anotar código y dirección;
@@ -316,7 +348,8 @@ La comprobación recorre los 14 bits y exige `estado == 2` para cada dependencia
 | Listado inicial antes de la primera prueba | 60 tramas (~1 s a 60 Hz). |
 | Detalle de fallo no fatal | ~3 s (`DELAY_LONG`, bucle software). |
 | Espera antes del informe | 120 tramas (~2 s). |
-| Secuencia completa en emulador | 600 tramas (~10 s). |
+| Secuencia completa en emulador, 16/32 KB | 600 tramas (~10 s). |
+| Secuencia completa en emulador, 64 KB | 1800 tramas (~30 s). |
 
 ---
 
@@ -326,7 +359,7 @@ La comprobación recorre los 14 bits y exige `estado == 2` para cada dependencia
 |---:|---|---|---|---|
 | 0 | ROM / arranque | Suma de `$0000-$7FFD` y comparación con `$7FFE-$7FFF`. | 1 | Sí |
 | 1 | CPU Z80 | 18 subpruebas de instrucciones, flags, pila y registros alternativos. | 1–18 | Sí |
-| 2 | RAM principal | Patrones `$55`, `$AA`, `$00`, `$FF` y líneas de dirección. | 1–5 | Sí |
+| 2 | RAM principal | Fase alta con patrones `$55`, `$AA`, `$00`, `$FF` y líneas de dirección; si pasa, comprobación y fase baja de 64 KB. | 1–5 | Sí |
 | 3 | VDP presencia | Espera del cambio 0→1 del flag de VBlank. | 1 | Sí |
 | 4 | VRAM 16K | Escritura/lectura de 16 KB con patrón `L XOR H`. | 1 | Sí |
 | 5 | VDP modo 0 | Nombre, color, patrón y última celda de la tabla de nombres. | 1–2 | No |
@@ -341,7 +374,7 @@ La comprobación recorre los 14 bits y exige `estado == 2` para cada dependencia
 
 ### 6.1 ROM / arranque
 
-Suma todos los bytes de `$0000-$7FFD` en un acumulador de 16 bits y compara con el valor guardado en `$7FFE-$7FFF`. En caso de fallo, la dirección mostrada es `$7FFE`, el esperado es el byte bajo guardado y el leído es el byte bajo calculado.
+Suma todos los bytes de `$0000-$7FFD` (variante de 32 KB) o `$0000-$3FFD` (variante de 16 KB) en un acumulador de 16 bits y compara con el valor guardado en `$7FFE-$7FFF` o `$3FFE-$3FFF`, respectivamente. En caso de fallo, la dirección mostrada es `$7FFE`/`$3FFE`, el esperado es el byte bajo guardado y el leído es el byte bajo calculado.
 
 ### 6.2 CPU Z80
 
@@ -371,6 +404,8 @@ Cada subprueba incrementa el código de error. Un fallo aquí suele indicar CPU 
 ### 6.3 RAM principal
 
 Recorre la RAM detectada (`WS_RAMBOT`–`WS_RAMTOP`) con cuatro patrones y una prueba de líneas de dirección (`valor = L XOR H`). Guarda la dirección del fallo y los valores esperado/leído. Códigos: 1 = `$55`, 2 = `$AA`, 3 = `$00`, 4 = `$FF`, 5 = líneas de dirección.
+
+En un equipo de 32 KB, tras la fase alta se llama a `RAM64_CHECK`. La rutina se copia a `$F000`, mapea las cuatro páginas al slot de RAM y comprueba las firmas de `$0000`/`$0001` y `$7FFE`/`$7FFF`. Si existen, actualiza el tamaño a 64 KB y prueba `$0200-$81FF` con los mismos cuatro patrones y la prueba de direcciones. Si no existen, devuelve `A=2` y el tamaño se queda en 32 KB. En 16 KB no se ejecuta. La fase baja cubre 32 KB y la alta 31 KB, lo que da **63 KB de cobertura** en total; quedan fuera los 512 bytes iniciales y los 512 finales.
 
 ### 6.4 VDP presencia
 
@@ -423,8 +458,8 @@ Selecciona cada puerto con el registro 15 del PSG (`$0F` para el puerto 1, `$4F`
 1. Comprueba que `$0000` contiene `$C3` (firma `JP`). Código 1 si no.
 2. Recorre los cuatro slots primarios, mapea la página correspondiente, escribe el registro `$A8` y lo relee. Código 2 si no coincide.
 3. Prueba la firma `$55`/`$AA` en `$C000` (16 KB altos/32 KB) o `$8000` (16 KB bajos) para cada slot y construye la máscara `WS_SLOTS`.
-4. Si la RAM detectada es de 32 KB, exige que su bit esté presente en la máscara. Código 3 si falta.
-5. Restaura el registro de slots antes de volver.
+4. Si la RAM detectada es de 32 KB o 64 KB (`CP 16`), exige que su bit esté presente en la máscara. Código 3 si falta.
+5. Restaura el registro de slots antes de volver; tanto 32 KB como 64 KB usan el camino de “ambas páginas”.
 
 ### 6.14 Informe final
 
@@ -451,15 +486,26 @@ La captura de audio del emulador se analiza con autocorrelación, no con FFT dir
 
 ### 8.1 Ensamblador
 
-Se usa **asMSX 1.2.0**. El fuente principal declara:
+Se usa **asMSX 1.2.0**. Hay dos fuentes principales, uno por variante:
 
 ```asm
+; src/msx1test.asm (32K)
         .ORG $0000
         .SIZE 32
         JP INIT
 ```
 
-Con `.SIZE 32` asMSX genera una imagen de 32 KB. Los vectores se colocan en `$0038` (IRQ) y `$0066` (NMI), y el código empieza en `$0100`.
+```asm
+; src/msx1test16.asm (16K)
+ROM16K      .EQU 1
+ROM_SUM_END .EQU $3FFE
+
+        .ORG $0000
+        .SIZE 16
+        JP INIT
+```
+
+Con `.SIZE 32` asMSX genera una imagen de 32 KB; con `.SIZE 16`, una de 16 KB. Los vectores se colocan en `$0038` (IRQ) y `$0066` (NMI), y el código empieza en `$0100`. El resto del código es común: `tests.asm` usa `ROM_SUM_END`/`ROM_SUM_LO`/`ROM_SUM_HI`, y `data.asm` elige el título y la versión con `IF (ROM16K)`.
 
 Particularidades de sintaxis usadas:
 
@@ -472,25 +518,31 @@ Particularidades de sintaxis usadas:
 
 `tools/build.py`:
 
-1. ejecuta `tools/asmsx.exe src/msx1test.asm` desde la raíz;
-2. lee `src/msx1test.z80`;
-3. rellena con `$00` hasta 32 768 bytes;
-4. calcula la suma de `$0000-$7FFD`;
-5. escribe el resultado little-endian en `$7FFE-$7FFF`;
-6. verifica la suma y escribe `build/MSX1TEST.ROM`.
+1. ejecuta `tools/asmsx.exe src/msx1test.asm` y `tools/asmsx.exe src/msx1test16.asm` desde la raíz;
+2. lee `src/msx1test.z80` y `src/msx1test16.z80`;
+3. rellena cada imagen hasta 32 768 o 16 384 bytes, respectivamente;
+4. calcula la suma de `$0000-$7FFD` (32K) o `$0000-$3FFD` (16K);
+5. escribe el resultado little-endian en `$7FFE-$7FFF` o `$3FFE-$3FFF`;
+6. verifica las sumas y escribe `build/MSX1TEST.ROM` y `build/MSX1TEST16.ROM`;
+7. genera `build/MSX1TEST16_32K.ROM` con la variante de 16 KB y la mitad superior a `$FF`, para emuladores que exigen 32 KB y para 27C256.
 
 Salida actual:
 
 ```text
-ROM   : .../build/MSX1TEST.ROM (32768 bytes)
-SUMA  : $6925
-GUARD.: $6925  OK
+ROM32K: build\MSX1TEST.ROM (32768 bytes)
+SUMA32K: $DE7B
+GUARD32K: $DE7B  OK
+ROM16K: build\MSX1TEST16.ROM (16384 bytes)
+SUMA16K: $DD7F
+GUARD16K: $DD7F  OK
+ROM16P: build\MSX1TEST16_32K.ROM (32768 bytes, mitad superior $FF)
 ```
 
-SHA-256 de la imagen actual:
+SHA-256 de las imágenes actuales:
 
 ```text
-3114DBC08643F0A0D47F0EE482A05A5789F20040A9FF73E835AB83C8D9731C62
+32K: DC338C762F1D561EC7032A326FADE7020331DB4F6EF303A9690D1B049BE73611
+16K: 9EF9EE4D5D853033F492B32831F183B1EA87EAA12F6E9A3F737E7E5E1BD50E5C
 ```
 
 ### 8.3 Generadores
@@ -504,16 +556,28 @@ SHA-256 de la imagen actual:
 
 ### 9.1 Emuladores
 
-La base de pruebas de desarrollo es **emu198x-msx v0.48.5** con modelo Sony HB-10P: 16 KB de RAM en el slot 0 (`$C000-$FFFF`), VDP TMS9918 y PSG AY-3-8910. El emulador se ejecuta en modo headless y acepta guiones JSON.
+La base de pruebas de desarrollo es **emu198x-msx 0.48.5**. Se usan tres modelos:
 
-La ROM también se ha ejecutado en **openMSX** y **blueMSX** como comprobación cruzada: arranca y ejecuta la secuencia en ambos. La validación automática del repositorio se mantiene sobre emu198x-msx por su soporte de guiones y capturas.
+- **Sony HB-10P**: 16 KB de RAM en el slot 0 (`$C000-$FFFF`), VDP TMS9918 y PSG AY-3-8910.
+- **Yamaha CX5M**: 32 KB de RAM; sirve para comprobar que la fase de 64 KB se descarta correctamente.
+- **Mitsubishi ML-F80**: 64 KB de RAM; sirve para comprobar la detección y la fase baja.
+
+La variante de 16 KB se ejecuta con `build/MSX1TEST16_32K.ROM`, porque emu198x-msx exige una BIOS de 32 KB; la imagen conserva el checksum en `$3FFE-$3FFF` y rellena la mitad superior con `$FF`. El emulador se ejecuta en modo headless y acepta guiones JSON. Las dos variantes se comprobaron también en **openMSX 16.0** y **blueMSX 2.8.2** (ver [9.7](#97-comprobación-cruzada-en-openmsx-y-bluemsx)): ambas arrancan y ejecutan la secuencia completa con 16, 32 y 64 KB. La validación automática del repositorio cubre las dos variantes sobre emu198x-msx por su soporte de guiones y capturas.
 
 Comandos habituales:
 
 ```bash
-# Secuencia completa con capturas
+# Secuencia completa en 16 KB con capturas
 tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST.ROM \
     --script validation/all_pass.json
+
+# Secuencia completa en 64 KB
+tools/emu198x-msx/emu198x-msx.exe --model mitsubishi-ml-f80 \
+    --bios build/MSX1TEST.ROM --script validation/all_pass_64k.json
+
+# Variante de 16 KB en una maquina de 16 KB
+tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST16_32K.ROM \
+    --script validation/16k_all_pass.json
 
 # Ejecución simple
 tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST.ROM \
@@ -528,11 +592,22 @@ tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST.ROM \
 
 | Guion | Objetivo |
 |---|---|
-| `validation/all_pass.json` | Secuencia completa, capturas y estado final todo OK. |
+| `validation/all_pass.json` | Secuencia completa en 16 KB, capturas y estado final todo OK. |
+| `validation/all_pass_32k.json` | Secuencia completa en 32 KB (Yamaha CX5M) e informe `RAM: 32K SLOT 0`. |
+| `validation/all_pass_64k.json` | Secuencia completa en 64 KB (Mitsubishi ML-F80) e informe `RAM: 64K SLOT 1`. |
 | `validation/fault_ram.json` | Fallo fatal de RAM inyectado. |
+| `validation/fault_ram64.json` | Fallo fatal en la mitad baja de 64 KB, en `$0300`. |
 | `validation/fault_joy.json` | Fallo no fatal de joystick y informe con fallo. |
 | `validation/fault_skip.json` | PSG fallido → joystick `OMITIDO`. |
 | `validation/fault_vram.json` | Fallo fatal de VRAM sintético con bus `B14`. |
+| `validation/16k_all_pass.json` | Variante de 16 KB: secuencia completa en 16 KB, capturas y estado final. |
+| `validation/16k_all_pass_32k.json` | Variante de 16 KB: secuencia completa en 32 KB (Yamaha CX5M). |
+| `validation/16k_all_pass_64k.json` | Variante de 16 KB: secuencia completa en 64 KB (Mitsubishi ML-F80). |
+| `validation/16k_fault_ram.json` | Variante de 16 KB: fallo fatal de RAM. |
+| `validation/16k_fault_ram64.json` | Variante de 16 KB: fallo fatal en la mitad baja de 64 KB. |
+| `validation/16k_fault_joy.json` | Variante de 16 KB: fallo no fatal de joystick. |
+| `validation/16k_fault_skip.json` | Variante de 16 KB: PSG fallido → joystick `OMITIDO`. |
+| `validation/16k_fault_vram.json` | Variante de 16 KB: fallo fatal de VRAM sintético. |
 
 ### 9.3 Inyección de fallos
 
@@ -541,34 +616,45 @@ El emulador no soporta `port_write` en el objetivo MSX, así que los fallos se i
 | Punto | Dirección | Uso |
 |---|---:|---|
 | `T2_RAM` | `$0563` | Entrada de la prueba de RAM. |
-| `T4_R` | `$06AF` | Primera lectura del bucle de VRAM. |
-| `T10_KEY` | `$09C5` | Entrada de la prueba de teclado. |
-| Lectura de joystick | `$0A49` | `LD A,(IX+$16)`, antes de comparar las dos lecturas del puerto 0. |
-| `T13_FINAL` | `$0B9E` | Entrada de la prueba de informe. |
-| `SHOW_DETAIL` | `$0CCC` | Pantalla de detalle. |
-| `SHOW_REPORT` | `$0E3B` | Pantalla de informe. |
+| `RAM64_VERIFY` | `$F0DF` | Comparación de la fase baja de 64 KB. |
+| `T4_R` | `$07C9` | Primera lectura del bucle de VRAM. |
+| `T10_KEY` | `$0ADF` | Entrada de la prueba de teclado. |
+| Lectura de joystick | `$0B63` | `LD A,(IX+$16)`, antes de comparar las dos lecturas del puerto 0. |
+| `T13_FINAL` | `$0CB8` | Entrada de la prueba de informe. |
+| `SHOW_DETAIL` | `$0DE6` | Pantalla de detalle. |
+| `SHOW_REPORT` | `$0F55` | Pantalla de informe. |
+| Retorno de `RUN_TEST` | `$10F9` | Primera instrucción tras `CALL RUN_TEST` en `MAIN_LOOP`. |
+
+La variante de 16 KB comparte el mismo mapa de código, por lo que las direcciones de inyección son idénticas. Sus guiones `validation/16k_fault_*.json` omiten las capturas para no sobrescribir las evidencias de la variante de 32 KB; las capturas propias de la variante 16K en emu198x-msx son `19`–`21`, y las de openMSX/blueMSX, `22`–`28`.
 
 **Fallo fatal de RAM:** en `T2_RAM` se escribe `$00`/`$80` en `WS_RAMBOT` (`$FF0F`/`$FF10`). La prueba empieza en `$8000`, escribe `$55` y lee `$FF`; el fallo es fatal y se detiene en `SHOW_DETAIL`.
 
-**Fallo no fatal de joystick:** en `$0A49`, justo antes de `LD A,(IX+$16)`, se pone `WS_TMP` (`$FF15`) a 0. La comparación con la segunda lectura falla, se muestra el detalle 3 s y la secuencia continúa hasta el informe.
+**Fallo fatal de RAM de 64 KB:** en `RAM64_VERIFY` (`$F0DF`) se escribe `$00` en `$0300`. La comprobación del patrón `$55` falla, guarda dirección `$0300`, esperado `$55`, leído `$00`, y muestra el detalle fatal con `RAM: 64K SLOT 1`.
+
+**Fallo no fatal de joystick:** en `$0B63`, justo antes de `LD A,(IX+$16)`, se pone el valor leído (`$FF15`, reutilizado como temporal) a 0. La comparación con la segunda lectura falla, se muestra el detalle 3 s y la secuencia continúa hasta el informe.
 
 **Omisión por dependencia:** en `T10_KEY` se marca el estado de PSG (`$FF08`) como `FALLO` (3). Al llegar al joystick, su dependencia (PSG) no está en `PASO`, así que se marca `OMITIDO` (4).
 
-**Fallo fatal de VRAM (sintético):** el emulador no permite escribir en VRAM ni en la ROM, así que no se puede corromper un byte de VRAM desde el guion. En `T4_R` se desvía el `RET` de la prueba mediante la pila: se escribe una rutina de 24 bytes en `$FD00` que rellena `WS_ERR=1`, `WS_ADDR=$0208`, `WS_EXP=$AA`, `WS_ACT=$55`, pone `A=1` y salta a `$0FDF` (retorno de `CALL RUN_TEST`). El resultado es un fallo fatal idéntico al real, con el detalle `B14`/`B8` y la parada del sistema.
+**Fallo fatal de VRAM (sintético):** el emulador no permite escribir en VRAM ni en la ROM, así que no se puede corromper un byte de VRAM desde el guion. En `T4_R` se desvía el `RET` de la prueba mediante la pila: se escribe una rutina de 24 bytes en `$FD00` que rellena `WS_ERR=1`, `WS_ADDR=$0208`, `WS_EXP=$AA`, `WS_ACT=$55`, pone `A=1` y salta a `$10F9` (retorno de `CALL RUN_TEST`). El resultado es un fallo fatal idéntico al real, con el detalle `B14`/`B8` y la parada del sistema.
 
 ### 9.4 Resultados esperados
 
 La validación lee 40 bytes desde `$FEFF`:
 
-| Escenario | Estados | PASS | FAIL | SKIP | FATAL |
-|---|---|---:|---:|---:|---:|
-| Todo OK | `[2]×13 + [1]` | 13 | 0 | 0 | 0 |
-| Fallo fatal de RAM | `status[2]=3` | 2 | 1 | 0 | 1 |
-| Fallo de joystick | `status[11]=3` | 12 | 1 | 0 | 0 |
-| PSG fallido + joystick omitido | `status[9]=3`, `status[11]=4` | 11 | 1 | 1 | 0 |
-| Fallo fatal de VRAM (sintético) | `status[4]=3` | 4 | 1 | 0 | 1 |
+| Escenario | Estados | PASS | FAIL | SKIP | FATAL | RAM |
+|---|---|---|---:|---:|---:|---:|---|
+| Todo OK, 16 KB | `[2]×13 + [1]` | 13 | 0 | 0 | 0 | 16K |
+| Todo OK, 32 KB | `[2]×13 + [1]` | 13 | 0 | 0 | 0 | 32K |
+| Todo OK, 64 KB | `[2]×13 + [1]` | 13 | 0 | 0 | 0 | 64K |
+| Fallo fatal de RAM | `status[2]=3` | 2 | 1 | 0 | 1 | 16K |
+| Fallo fatal de RAM 64 KB | `status[2]=3` | 2 | 1 | 0 | 1 | 64K |
+| Fallo de joystick | `status[11]=3` | 12 | 1 | 0 | 0 | 16K |
+| PSG fallido + joystick omitido | `status[9]=3`, `status[11]=4` | 11 | 1 | 1 | 0 | 16K |
+| Fallo fatal de VRAM (sintético) | `status[4]=3` | 4 | 1 | 0 | 1 | 16K |
 
 El estado `[1]` final del caso todo OK corresponde a la prueba 14 (`INFORME FINAL`) en `CURSO`, porque el informe se está mostrando.
+
+Las dos variantes producen exactamente los mismos estados y contadores. La validación ejecuta la variante de 16 KB con los guiones `validation/16k_*.json` y comprueba además que la RAM detectada es 16 KB en Sony HB-10P, 32 KB en Yamaha CX5M y 64 KB en Mitsubishi ML-F80.
 
 ### 9.5 Comprobación del tono
 
@@ -588,9 +674,52 @@ Resultado actual: **440,37 Hz**, error **0,08 %**, `TONO CORRECTO`.
 python validation/run_all.py
 ```
 
-El script compila, ejecuta los cinco guiones, comprueba estados/contadores, verifica las capturas, valida el detalle binario de VRAM y mide el tono. Devuelve 0 solo si todo pasa.
+El script compila las dos variantes, ejecuta los ocho guiones de la variante de 32 KB (16 KB, 32 KB, 64 KB, fallos de RAM/64K/joystick/VRAM y omisión) y los ocho de la variante de 16 KB, comprueba estados/contadores y la RAM detectada, verifica las capturas, valida el detalle binario de VRAM y mide el tono en ambas variantes. Devuelve 0 solo si todo pasa.
 
-### 9.7 Evidencias
+### 9.7 Comprobación cruzada en openMSX y blueMSX
+
+Para descartar dependencias del emulador de desarrollo, las **dos variantes** se ejecutaron en **openMSX 16.0** y **blueMSX 2.8.2** con tres tamaños de RAM. En ambos emuladores se sustituyó únicamente la BIOS de la máquina por la ROM del tester; no se alteró el tamaño de RAM declarado por el modelo. La variante de 16 KB se cargó como `build/MSX1TEST16_32K.ROM`, porque estos emuladores esperan una BIOS de 32 KB.
+
+Variante de 32 KB:
+
+| Emulador | Versión | Modelo | RAM | Informe | Captura |
+|---|---|---:|---:|---|---|
+| openMSX | 16.0 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/14_openmsx_16k.png` |
+| openMSX | 16.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/15_openmsx_32k.png` |
+| openMSX | 16.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/13_openmsx_64k.png` |
+| blueMSX | 2.8.2 | Philips VG-8000 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/16_bluemsx_16k.png` |
+| blueMSX | 2.8.2 | Yamaha CX5M-1 | 32 KB | `RAM: 32K SLOT 3` | `docs/img/17_bluemsx_32k.png` |
+| blueMSX | 2.8.2 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/18_bluemsx_64k.png` |
+
+Variante de 16 KB:
+
+| Emulador | Versión | Modelo | RAM | Informe | Captura |
+|---|---|---:|---:|---|---|
+| openMSX | 16.0 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/22_openmsx_16k_variant.png` |
+| openMSX | 16.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/23_openmsx_32k_variant.png` |
+| openMSX | 16.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/24_openmsx_64k_variant.png` |
+| blueMSX | 2.8.2 | Philips VG-8000 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/25_bluemsx_16k_variant.png` |
+| blueMSX | 2.8.2 | Yamaha CX5M-1 | 32 KB | `RAM: 32K SLOT 3` | `docs/img/26_bluemsx_32k_variant.png` |
+| blueMSX | 2.8.2 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/27_bluemsx_64k_variant.png` |
+
+En las 12 ejecuciones el informe fue `TODO OK - EQUIPO CORRECTO`, con 13 pruebas reales en `PASO`, 0 falladas y 0 omitidas. La comprobación de 64 KB se descarta correctamente en las configuraciones de 16 y 32 KB. Sumando las seis ejecuciones de emu198x-msx (tres tamaños × dos variantes), el total es de **18 combinaciones**. La captura `28` muestra además el listado inicial de la variante de 16 KB en openMSX, con el título `MSX1 HARDWARE TESTER 16K`.
+
+Dos particularidades de los modelos:
+
+- En openMSX, la Sony HB-10P refleja la página 3 de la RAM en el slot 0; por eso el informe muestra `16K SLOT 0`, pero el tamaño detectado (16 KB) es correcto.
+- En blueMSX 2.8.2, la máquina `MSX - Sony HB-10P` declara 64 KB en su `config.ini`; para la prueba de 16 KB se usó **Philips VG-8000**, que declara 16 KB nativos. La variante de 32 KB usa Yamaha CX5M-1 y la de 64 KB Mitsubishi ML-F80.
+
+Procedimiento de reproducción:
+
+1. Copiar `build/MSX1TEST.ROM` (variante de 32 KB) o `build/MSX1TEST16_32K.ROM` (variante de 16 KB rellenada) sobre el archivo de BIOS que declara la máquina.
+2. En openMSX, actualizar el `<sha1>` del XML de la máquina con el SHA-1 de la imagen usada: `e4a9e17c80865948e2fba5efa536f7f6c25aa8d4` para la de 32 KB o `6eb8af83e9c02ad9be139a098020bd333927c2f5` para la de 16 KB rellenada. Ejecutar:
+   ```bash
+   tools/openmsx/openmsx.exe -machine Sony_HB-10P \
+       -command "after time 50 {screenshot C:/ruta/14_openmsx_16k.png}; after time 55 {exit}"
+   ```
+3. En blueMSX, ejecutar `tools/blueMSX/blueMSX.exe /machine "MSX - Philips VG-8000"` y capturar con `RAlt+F12` (o `PrtScrn`). La captura se guarda en `tools/blueMSX/Screenshots/`.
+
+### 9.8 Evidencias
 
 | Archivo | Contenido |
 |---|---|
@@ -604,17 +733,53 @@ El script compila, ejecuta los cinco guiones, comprueba estados/contadores, veri
 | `docs/img/08_lista_con_omitido.png` | Listado con joystick `OMITIDO`. |
 | `docs/img/09_informe_con_omitido.png` | Informe con una fallada y una omitida. |
 | `docs/img/10_fallo_vram_binario.png` | Detalle de fallo fatal de VRAM con bus `B14` y datos `B8`. |
+| `docs/img/11_informe_64k.png` | Informe final en Mitsubishi ML-F80 con `RAM: 64K SLOT 1`. |
+| `docs/img/12_fallo_ram_64k.png` | Fallo fatal en `$0300`, en la mitad baja de 64 KB, con bus `B16` y datos `B8`. |
+| `docs/img/13_openmsx_64k.png` | openMSX 16.0, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
+| `docs/img/14_openmsx_16k.png` | openMSX 16.0, Sony HB-10P 16 KB: `RAM: 16K SLOT 0`. |
+| `docs/img/15_openmsx_32k.png` | openMSX 16.0, Yamaha CX5M 32 KB: `RAM: 32K SLOT 0`. |
+| `docs/img/16_bluemsx_16k.png` | blueMSX 2.8.2, Philips VG-8000 16 KB: `RAM: 16K SLOT 0`. |
+| `docs/img/17_bluemsx_32k.png` | blueMSX 2.8.2, Yamaha CX5M-1 32 KB: `RAM: 32K SLOT 3`. |
+| `docs/img/18_bluemsx_64k.png` | blueMSX 2.8.2, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
+| `docs/img/19_16k_lista.png` | Variante de 16 KB: listado completo con título `MSX1 HARDWARE TESTER 16K`. |
+| `docs/img/20_16k_informe.png` | Variante de 16 KB: informe final en Sony HB-10P con `RAM: 16K SLOT 0`. |
+| `docs/img/21_16k_informe_64k.png` | Variante de 16 KB: informe final en Mitsubishi ML-F80 con `RAM: 64K SLOT 1`. |
+| `docs/img/22_openmsx_16k_variant.png` | openMSX 16.0, variante de 16 KB, Sony HB-10P 16 KB: `RAM: 16K SLOT 0`. |
+| `docs/img/23_openmsx_32k_variant.png` | openMSX 16.0, variante de 16 KB, Yamaha CX5M 32 KB: `RAM: 32K SLOT 0`. |
+| `docs/img/24_openmsx_64k_variant.png` | openMSX 16.0, variante de 16 KB, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
+| `docs/img/25_bluemsx_16k_variant.png` | blueMSX 2.8.2, variante de 16 KB, Philips VG-8000 16 KB: `RAM: 16K SLOT 0`. |
+| `docs/img/26_bluemsx_32k_variant.png` | blueMSX 2.8.2, variante de 16 KB, Yamaha CX5M-1 32 KB: `RAM: 32K SLOT 3`. |
+| `docs/img/27_bluemsx_64k_variant.png` | blueMSX 2.8.2, variante de 16 KB, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
+| `docs/img/28_openmsx_16k_variant_lista.png` | openMSX 16.0, variante de 16 KB: listado inicial con título `MSX1 HARDWARE TESTER 16K`. |
 | `docs/audio/tono_440.wav` | Captura del tono de 440 Hz. |
+
+### 9.9 Variante de 16 KB
+
+La variante de 16 KB nace del mismo código que la de 32 KB. `src/msx1test16.asm` declara `ROM16K=1`, `.SIZE 16` y el checksum en `$3FFE-$3FFF`; `src/tests.asm` usa los símbolos `ROM_SUM_END`, `ROM_SUM_LO` y `ROM_SUM_HI`; `src/data.asm` elige los textos `MSX1 HARDWARE TESTER 16K` y `MSX1 TESTER 16K - 2026` mediante `IF (ROM16K)`.
+
+| Imagen | Tamaño | Checksum | Uso |
+|---|---:|---|---|
+| `build/MSX1TEST16.ROM` | 16 384 B | `$DD7F` en `$3FFE-$3FFF` | 27C128 en zócalo nativo de 16 KB. |
+| `build/MSX1TEST16_32K.ROM` | 32 768 B | `$DD7F` en `$3FFE-$3FFF` | Emuladores que exigen 32 KB y 27C256. |
+
+La validación ejecuta la secuencia completa en 16, 32 y 64 KB, las cinco inyecciones de fallo y la captura de audio. Resultados: 13/13 en `PASO`, `RAM: 16K SLOT 0` en Sony HB-10P, `RAM: 32K SLOT 0` en Yamaha CX5M y `RAM: 64K SLOT 1` en Mitsubishi ML-F80. La variante también se comprobó en openMSX 16.0 y blueMSX 2.8.2 con los tres tamaños; las capturas `22`–`28` documentan esas ejecuciones.
+
+**Consideración de hardware:** en el 27C128 el pin 27 es `/PGM`; en el 27C256 es `A14`. Para un zócalo de 32 KB hace falta un adaptador que lleve `/PGM` y `VPP` a VCC, o usar un 27C256 con la imagen rellenada. En un zócalo nativo de 16 KB no hay problema. Esta comprobación queda pendiente de hardware real.
 
 ---
 
 ## 10. Limitaciones y consideraciones para hardware real
 
-- **No probado en hardware real.** La validación es en emuladores (emu198x-msx, openMSX y blueMSX). El diseño es compatible con MSX1 estándar, pero pueden aparecer diferencias de temporización, tolerancias del VDP/PSG o particularidades de cada modelo.
+- **No probado en hardware real.** La validación es en emuladores: emu198x-msx 0.48.5, openMSX 16.0 y blueMSX 2.8.2 con las dos variantes y configuraciones de 16, 32 y 64 KB. El diseño es compatible con MSX1 estándar, pero pueden aparecer diferencias de temporización, tolerancias del VDP/PSG o particularidades de cada modelo.
+- **27C128 en zócalo de 32 KB.** El pin 27 es `/PGM` en el 27C128 y `A14` en el 27C256. Sin un adaptador que lleve `/PGM` y `VPP` a VCC, no se puede insertar directamente; para zócalos de 32 KB se recomienda la imagen rellenada en un 27C256. En un zócalo nativo de 16 KB no hay problema.
+- **Configuraciones de los emuladores.** blueMSX 2.8.2 declara 64 KB en `MSX - Sony HB-10P`, así que la prueba de 16 KB se hizo con Philips VG-8000 (16 KB nativos). openMSX y emu198x-msx usan Sony HB-10P para 16 KB. Las diferencias de slot en el informe (`SLOT 0`, `SLOT 1`, `SLOT 3`) reflejan el mapa de cada modelo, no un fallo del tester.
 - **PSG de solo escritura.** Algunos clones o revisiones no permiten leer los registros del AY-3-8910. La prueba marcará `FALLO` aunque el sonido funcione; es no fatal.
 - **Teclado ausente.** Si no hay teclado y las líneas quedan flotantes a `$00`, la prueba puede fallar; es no fatal. La prueba es pasiva: no requiere pulsar teclas.
 - **Slots.** Solo se comprueban los cuatro slots primarios y la RAM detectada. No se analizan subslots, mappers ni MegaRAM.
-- **RAM de 8 KB.** El arranque contempla 16 KB altos, 16 KB bajos y 32 KB; no contempla configuraciones de 8 KB.
+- **RAM de 8 KB.** El arranque contempla 16 KB altos, 16 KB bajos, 32 KB y la ampliación a 64 KB; no contempla configuraciones de 8 KB.
+- **Detección de 64 KB en la prueba 03.** El arranque solo distingue 16/32 KB; la comprobación de 64 KB se hace después de verificar la mitad alta. Si se detuviera el tester antes de la prueba 03, el informe no habría detectado los 64 KB.
+- **Cobertura de 64 KB.** Se prueban 63 KB (`$0200-$FDFF`). No se prueban los 512 bytes iniciales (`$0000-$01FF`, margen de seguridad) ni los 512 finales (`$FE00-$FFFF`, pila y área de trabajo).
+- **64 KB en varios slots.** Si las páginas 0–1 y 2–3 están en slots distintos, la firma de `$0000` falla y el tester se queda en 32 KB; es una decisión conservadora para no probar RAM no confirmada.
 - **Checksum.** Es una suma de 16 bits, no un CRC criptográfico. Detecta corrupción accidental, no ataques deliberados.
 - **Sin entrada de usuario.** No hay menú ni repetición del test: al terminar, el sistema queda detenido. Para repetir hay que apagar y encender.
 - **VDP.** El tester asume un TMS9918A/9928/9929 compatible y 16 KB de VRAM. No prueba modos específicos de VDP2 (MSX2).
@@ -630,11 +795,12 @@ El script compila, ejecuta los cinco guiones, comprueba estados/contadores, veri
 2. Añadir prueba de subslots y mappers de memoria.
 3. Añadir prueba de casete y de puertos de entrada/salida.
 4. Soportar RAM de 8 KB y configuraciones no estándar.
-5. Sustituir la suma de 16 bits por un CRC32 si se desea mayor robustez.
-6. Añadir un modo de repetición automática para taller.
-7. Añadir versión en inglés o textos bilingües.
-8. Añadir prueba de la frecuencia real de IRQ (50/60 Hz) y del reloj del VDP.
-9. Añadir prueba de los registros de paleta en MSX2, como proyecto separado.
+5. Ampliar la cobertura de 64 KB a los 512 bytes iniciales y finales con una rutina que no dependa de la pila ni del área de trabajo.
+6. Sustituir la suma de 16 bits por un CRC32 si se desea mayor robustez.
+7. Añadir un modo de repetición automática para taller.
+8. Añadir versión en inglés o textos bilingües.
+9. Añadir prueba de la frecuencia real de IRQ (50/60 Hz) y del reloj del VDP.
+10. Añadir prueba de los registros de paleta en MSX2, como proyecto separado.
 
 ---
 
@@ -645,10 +811,10 @@ El script compila, ejecuta los cinco guiones, comprueba estados/contadores, veri
 - Datasheet AY-3-8910 — registros y mezclador.
 - [asMSX](https://github.com/antoniovillena/asMSX) — ensamblador Z80 usado.
 - [emu198x](https://github.com/emu198x/emu198x) — emulador usado para la validación automática.
-- [openMSX](https://openmsx.org/) y [blueMSX](https://bluemsx.com/) — comprobación cruzada en emuladores independientes.
+- [openMSX 16.0](https://openmsx.org/) y [blueMSX 2.8.2](https://bluemsx.com/) - comprobación cruzada en emuladores independientes.
 - `font8x8_basic` de Daniel Hepper — fuente 8×8 de dominio público.
 - Proyectos de referencia analizados: `base/testRAM` (A&L Software, 1998) y `base/msx_diagnostics-master` (NightFox).
 
 ---
 
-*Documento de desarrollo de la versión 1.0.0. El manual de usuario está en [`MANUAL.md`](MANUAL.md); el resumen del proyecto, en [`README.md`](README.md).*
+*Documento de desarrollo de la versión 1.1.0 (variantes de 32 KB y 16 KB). El manual de usuario está en [`MANUAL.md`](MANUAL.md); el resumen del proyecto, en [`README.md`](README.md).*
