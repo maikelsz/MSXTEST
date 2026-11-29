@@ -214,7 +214,7 @@ La ROM se ha ejecutado en:
 - **openMSX** — comprobación cruzada en un emulador independiente.
 - **blueMSX** — comprobación cruzada en un emulador independiente.
 
-La validación automática del repositorio (`validation/run_all.py`) se ejecuta sobre emu198x-msx. openMSX y blueMSX se usaron para confirmar que la ROM también arranca y completa la secuencia fuera del entorno de desarrollo.
+La validación automática del repositorio (`validation/run_all.py`) se ejecuta sobre emu198x-msx. openMSX y blueMSX se usaron para confirmar que la ROM también arranca y ejecuta la secuencia fuera del entorno de desarrollo.
 
 ## Limitaciones conocidas
 
