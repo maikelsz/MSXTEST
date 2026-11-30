@@ -2,6 +2,8 @@
 
 ROM de diagnóstico automático para **MSX1** que sustituye por completo a la BIOS y al BASIC. Arranca directamente, ejecuta **14 pruebas de hardware sin teclado ni interacción** y muestra un listado con el resultado de cada prueba y un informe final. Se distribuye en dos imágenes equivalentes: **32 KB** para EPROM 27C256/27256 y **16 KB** para EPROM 27C128. El tester detecta y prueba la RAM principal hasta **64 KB**.
 
+![Lista con todas las pruebas PASO](docs/img/03_lista_todo_ok.png)
+
 ## Tabla de contenidos
 
 - [Estado](#estado)
@@ -25,8 +27,6 @@ ROM de diagnóstico automático para **MSX1** que sustituye por completo a la BI
 - [Compatibilidad](#compatibilidad)
 - [Limitaciones conocidas](#limitaciones-conocidas)
 - [Licencia y créditos](#licencia-y-créditos)
-
-![Lista con todas las pruebas PASO](docs/img/03_lista_todo_ok.png)
 
 ## Estado
 
