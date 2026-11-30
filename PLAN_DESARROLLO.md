@@ -1,13 +1,13 @@
 # MSX1 HARDWARE TESTER — Informe de análisis y plan de desarrollo
 
-**Versión del documento:** 1.3 (análisis + estado final, con RAM de 64 KB y variante de 16 KB)
+**Versión del documento:** 1.4 (análisis + estado final, con RAM de 64 KB, variante de 16 KB y revalidación en openMSX 22.0)
 **Fecha:** 2026-11-29
-**Estado:** implementado, compilado y validado en emu198x-msx 0.48.5 (las dos variantes en 16, 32 y 64 KB) y en openMSX 16.0 y blueMSX 2.8.2 (las dos variantes en 16, 32 y 64 KB) (v1.1.0); pendiente de prueba en hardware real.
+**Estado:** implementado, compilado y validado en emu198x-msx 0.48.5 (las dos variantes en 16, 32 y 64 KB) y en openMSX 22.0 y blueMSX 2.8.2 (las dos variantes en 16, 32 y 64 KB) (v1.1.1); pendiente de prueba en hardware real.
 **Objetivo:** ROM de diagnóstico de hardware MSX1, grabable en EPROM, que sustituye a la ROM principal (BIOS) del equipo. Ejecución 100 % automática, sin teclado ni interacción, con listado de pruebas en pantalla, estado PASO/FALLO por prueba y parada con detalle en los fallos que lo requieren.
 
 ---
 
-## 0. Estado final (v1.1.0)
+## 0. Estado final (v1.1.1)
 
 Este documento conserva el análisis y las decisiones iniciales. El resultado implementado se resume aquí; cuando haya contradicción con las secciones 1–9, prevalece esta sección y la documentación final.
 
@@ -47,10 +47,10 @@ Este documento conserva el análisis y las decisiones iniciales. El resultado im
 
 - **Ensamblador:** asMSX 1.2.0 (`tools/asmsx.exe`).
 - **Emulador de desarrollo:** emu198x-msx 0.48.5, modelos Sony HB-10P (16 KB), Yamaha CX5M (32 KB) y Mitsubishi ML-F80 (64 KB).
-- **Comprobación cruzada:** openMSX 16.0 y blueMSX 2.8.2 con las dos variantes y 16, 32 y 64 KB.
+- **Comprobación cruzada:** openMSX 22.0 (Philips VG 8000/00 para 16 KB, Yamaha CX5M para 32 KB y Mitsubishi ML-F80 para 64 KB) y blueMSX 2.8.2 (Philips VG-8000, Yamaha CX5M-1 y Mitsubishi ML-F80), con las dos variantes y 16, 32 y 64 KB.
 - **Build:** `tools/build.py` (ensambla las dos variantes, rellena a 32/16 KB, parchea y verifica ambos checksums, y genera la imagen de 16 KB rellenada).
-- **Validación:** `validation/run_all.py` + guiones JSON de ambas variantes + `tools/check_tone.py`.
-- **Entregables:** `build/MSX1TEST.ROM`, `build/MSX1TEST16.ROM`, `build/MSX1TEST16_32K.ROM`, `README.md`, `MANUAL.md`, `DESARROLLO.md`, `CHANGELOG.md`, `docs/img/`, `docs/audio/`.
+- **Validación:** `validation/run_all.py` + guiones JSON de ambas variantes + `tools/check_tone.py`; `validation/openmsx22_check.py` para openMSX 22.0; `validation/README.md` con la metodología reproducible de los tres emuladores.
+- **Entregables:** `build/MSX1TEST32K.ROM`, `build/MSX1TEST16K.ROM`, `build/MSX1TEST16_32K.ROM`, `README.md`, `MANUAL.md`, `DESARROLLO.md`, `CHANGELOG.md`, `docs/img/`, `docs/audio/`.
 - **Validación obtenida:** 13 pruebas reales en `PASO` con las dos variantes en 16, 32 y 64 KB (18 combinaciones entre emu198x-msx, openMSX y blueMSX); informe `RAM: 64K SLOT 1` en Mitsubishi ML-F80; fallo fatal de RAM con bus `B16` y datos `B8`; fallo fatal en la mitad baja de 64 KB (`$0300`); fallo no fatal de joystick; omisión de joystick por fallo de PSG; fallo fatal de VRAM con bus `B14` y datos `B8`; tono medido en 440,37 Hz (error 0,08 %).
 
 ---
@@ -223,19 +223,19 @@ La variante de 32 KB se rellena con `$00` hasta `$7FFD` y reserva `$7FFE-$7FFF` 
 |---|---|---|
 | Ensamblador | **asMSX 1.2.0** | `tools/asmsx.exe`; sintaxis MSX y salida raw de 32 KB |
 | Emulador MSX | **emu198x-msx 0.48.5** | Base de desarrollo: modo headless, `--bios`, `--script`, capturas y audio |
-| Comprobación cruzada | **openMSX 16.0 y blueMSX 2.8.2** | Ejecución de la ROM en emuladores independientes |
+| Comprobación cruzada | **openMSX 22.0 y blueMSX 2.8.2** | Ejecución de la ROM en emuladores independientes |
 | Build y checksum | **Python 3** (`tools/build.py`) | Ensambla, rellena, parchea y verifica la imagen |
 | Validación | **Python 3** (`validation/run_all.py`) | Ejecuta los guiones y comprueba estados/contadores |
 | Análisis de audio | **Python 3 + NumPy** (`tools/check_tone.py`) | Autocorrelación sobre el WAV capturado |
 | Generadores | **Python 3** (`make_font.py`, `make_list.py`) | Fuente y listado |
 
-**Por qué emu198x-msx para automatizar:** es un binario único, con modo headless, guiones JSON, capturas y audio, ideal para la validación repetible. openMSX 16.0 y blueMSX 2.8.2 son proyectos mayores y se reservaron para la comprobación cruzada manual, no para la base de automatización.
+**Por qué emu198x-msx para automatizar:** es un binario único, con modo headless, guiones JSON, capturas y audio, ideal para la validación repetible. openMSX 22.0 y blueMSX 2.8.2 son proyectos mayores y se reservaron para la comprobación cruzada; openMSX se automatiza con `validation/openmsx22_check.py` y blueMSX se comprueba manualmente.
 
 **Flujo de validación automática:**
 
 ```
-asmsx msx1test.asm                     -> MSX1TEST.ROM (32 KB)
-emu198x-msx --bios MSX1TEST.ROM \
+asmsx msx1test.asm                     -> MSX1TEST32K.ROM (32 KB)
+emu198x-msx --bios MSX1TEST32K.ROM \
     --headless --frames N \
     --screenshot salida.png \
     --audio psg.wav                    -> captura del listado/informe
@@ -280,16 +280,18 @@ Se validó: arranque, listado inicial, cada pantalla de prueba, informe final y 
 
 - `src/msx1test.asm`, `msx1test16.asm`, `hw.asm`, `tests.asm`, `ui.asm`, `data.asm` — fuente asMSX del tester.
 - `src/list.asm`, `src/font.asm` — listado y fuente generados.
-- `build/MSX1TEST.ROM` — imagen de 32 KB lista para 27C256/27256.
-- `build/MSX1TEST16.ROM` — imagen de 16 KB lista para 27C128.
+- `build/MSX1TEST32K.ROM` — imagen de 32 KB lista para 27C256/27256.
+- `build/MSX1TEST16K.ROM` — imagen de 16 KB lista para 27C128.
 - `build/MSX1TEST16_32K.ROM` — imagen de 16 KB rellenada a 32 KB para emuladores y 27C256.
 - `tools/build.py` — ensamblado, relleno, checksums y verificación de ambas variantes.
 - `tools/make_font.py`, `tools/make_list.py` — generadores.
 - `tools/check_tone.py` — análisis del tono.
 - `validation/run_all.py` y `validation/*.json` — validación reproducible de ambas variantes, incluidas `all_pass_64k.json`, `fault_ram64.json` y los guiones `16k_*`.
-- `docs/img/`, `docs/audio/` — evidencias, incluidos el informe de 64 KB, el fallo en `$0300` y las capturas `19`–`21` de la variante de 16 KB.
+- `validation/openmsx22_check.py` — comprobación automática de las seis combinaciones en openMSX 22.0.
+- `validation/README.md` — metodología reproducible de emu198x-msx 0.48.5, openMSX 22.0 y blueMSX 2.8.2.
+- `docs/img/`, `docs/audio/` — evidencias, incluidos el informe de 64 KB, el fallo en `$0300`, las capturas `19`–`21` de la variante de 16 KB y las capturas `22`–`28` de su comprobación cruzada.
 - `README.md` — presentación y guía rápida.
 - `MANUAL.md` — manual mínimo de usuario.
 - `DESARROLLO.md` — documentación de desarrollo.
-- `CHANGELOG.md` — cambios consolidados hasta la versión 1.1.0.
+- `CHANGELOG.md` — cambios consolidados hasta la versión 1.1.1.
 - `PLAN_DESARROLLO.md` — este documento.

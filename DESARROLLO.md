@@ -1,8 +1,8 @@
 # MSX1 Hardware Tester 64K — Documentación de desarrollo
 
-**Versión:** 1.1.0  
+**Versión:** 1.1.1  
 **Fecha:** 2026-11-29  
-**Estado:** implementado, compilado y validado en emu198x-msx 0.48.5 con las variantes de 32 KB y 16 KB en 16, 32 y 64 KB; ambas variantes se comprobaron también en openMSX 16.0 y blueMSX 2.8.2. Pendiente de prueba en hardware real.
+**Estado:** implementado, compilado y validado en emu198x-msx 0.48.5 con las variantes de 32 KB y 16 KB en 16, 32 y 64 KB; ambas variantes se comprobaron también en openMSX 22.0 y blueMSX 2.8.2. Pendiente de prueba en hardware real.
 
 ---
 
@@ -52,7 +52,11 @@
   - [9.4 Resultados esperados](#94-resultados-esperados)
   - [9.5 Comprobación del tono](#95-comprobación-del-tono)
   - [9.6 Validación completa](#96-validación-completa)
-  - [9.7 Comprobación cruzada en openMSX y blueMSX](#97-comprobación-cruzada-en-openmsx-y-bluemsx)
+  - [9.7 Comprobación cruzada y metodología reproducible](#97-comprobación-cruzada-y-metodología-reproducible)
+    - [9.7.1 emu198x-msx 0.48.5](#971-emu198x-msx-0485)
+    - [9.7.2 openMSX 22.0](#972-openmsx-220)
+    - [9.7.3 blueMSX 2.8.2](#973-bluemsx-282)
+    - [9.7.4 Resultados y evidencias](#974-resultados-y-evidencias)
   - [9.8 Evidencias](#98-evidencias)
   - [9.9 Variante de 16 KB](#99-variante-de-16-kb)
 - [10. Limitaciones y consideraciones para hardware real](#10-limitaciones-y-consideraciones-para-hardware-real)
@@ -523,16 +527,16 @@ Particularidades de sintaxis usadas:
 3. rellena cada imagen hasta 32 768 o 16 384 bytes, respectivamente;
 4. calcula la suma de `$0000-$7FFD` (32K) o `$0000-$3FFD` (16K);
 5. escribe el resultado little-endian en `$7FFE-$7FFF` o `$3FFE-$3FFF`;
-6. verifica las sumas y escribe `build/MSX1TEST.ROM` y `build/MSX1TEST16.ROM`;
+6. verifica las sumas y escribe `build/MSX1TEST32K.ROM` y `build/MSX1TEST16K.ROM`;
 7. genera `build/MSX1TEST16_32K.ROM` con la variante de 16 KB y la mitad superior a `$FF`, para emuladores que exigen 32 KB y para 27C256.
 
 Salida actual:
 
 ```text
-ROM32K: build\MSX1TEST.ROM (32768 bytes)
+ROM32K: build\MSX1TEST32K.ROM (32768 bytes)
 SUMA32K: $DE7B
 GUARD32K: $DE7B  OK
-ROM16K: build\MSX1TEST16.ROM (16384 bytes)
+ROM16K: build\MSX1TEST16K.ROM (16384 bytes)
 SUMA16K: $DD7F
 GUARD16K: $DD7F  OK
 ROM16P: build\MSX1TEST16_32K.ROM (32768 bytes, mitad superior $FF)
@@ -562,29 +566,29 @@ La base de pruebas de desarrollo es **emu198x-msx 0.48.5**. Se usan tres modelos
 - **Yamaha CX5M**: 32 KB de RAM; sirve para comprobar que la fase de 64 KB se descarta correctamente.
 - **Mitsubishi ML-F80**: 64 KB de RAM; sirve para comprobar la detección y la fase baja.
 
-La variante de 16 KB se ejecuta con `build/MSX1TEST16_32K.ROM`, porque emu198x-msx exige una BIOS de 32 KB; la imagen conserva el checksum en `$3FFE-$3FFF` y rellena la mitad superior con `$FF`. El emulador se ejecuta en modo headless y acepta guiones JSON. Las dos variantes se comprobaron también en **openMSX 16.0** y **blueMSX 2.8.2** (ver [9.7](#97-comprobación-cruzada-en-openmsx-y-bluemsx)): ambas arrancan y ejecutan la secuencia completa con 16, 32 y 64 KB. La validación automática del repositorio cubre las dos variantes sobre emu198x-msx por su soporte de guiones y capturas.
+La variante de 16 KB se ejecuta con `build/MSX1TEST16_32K.ROM`, porque emu198x-msx exige una BIOS de 32 KB; la imagen conserva el checksum en `$3FFE-$3FFF` y rellena la mitad superior con `$FF`. El emulador se ejecuta en modo headless y acepta guiones JSON. Las dos variantes se comprobaron también en **openMSX 22.0** y **blueMSX 2.8.2** (ver [9.7](#97-comprobación-cruzada-y-metodología-reproducible)): ambas arrancan y ejecutan la secuencia completa con 16, 32 y 64 KB. La validación automática del repositorio cubre las dos variantes sobre emu198x-msx por su soporte de guiones y capturas.
 
 Comandos habituales:
 
 ```bash
 # Secuencia completa en 16 KB con capturas
-tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST.ROM \
+tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST32K.ROM \
     --script validation/all_pass.json
 
 # Secuencia completa en 64 KB
 tools/emu198x-msx/emu198x-msx.exe --model mitsubishi-ml-f80 \
-    --bios build/MSX1TEST.ROM --script validation/all_pass_64k.json
+    --bios build/MSX1TEST32K.ROM --script validation/all_pass_64k.json
 
 # Variante de 16 KB en una maquina de 16 KB
 tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST16_32K.ROM \
     --script validation/16k_all_pass.json
 
 # Ejecución simple
-tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST.ROM \
+tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST32K.ROM \
     --headless --frames 600 --screenshot build/final.png
 
 # Captura de audio
-tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST.ROM \
+tools/emu198x-msx/emu198x-msx.exe --bios build/MSX1TEST32K.ROM \
     --headless --frames 600 --audio-capture docs/audio/tono_440.wav
 ```
 
@@ -674,19 +678,80 @@ Resultado actual: **440,37 Hz**, error **0,08 %**, `TONO CORRECTO`.
 python validation/run_all.py
 ```
 
-El script compila las dos variantes, ejecuta los ocho guiones de la variante de 32 KB (16 KB, 32 KB, 64 KB, fallos de RAM/64K/joystick/VRAM y omisión) y los ocho de la variante de 16 KB, comprueba estados/contadores y la RAM detectada, verifica las capturas, valida el detalle binario de VRAM y mide el tono en ambas variantes. Devuelve 0 solo si todo pasa.
+El script compila las dos variantes, ejecuta los ocho guiones de la variante de 32 KB (16 KB, 32 KB, 64 KB, fallos de RAM/64K/joystick/VRAM y omisión) y los ocho de la variante de 16 KB, comprueba estados/contadores y la RAM detectada, verifica las capturas, valida el detalle binario de VRAM y mide el tono en ambas variantes. Devuelve 0 solo si todo pasa. La comprobación cruzada de openMSX 22.0 se ejecuta aparte con `python validation/openmsx22_check.py`; el procedimiento de blueMSX y la metodología completa están en [`validation/README.md`](validation/README.md).
 
-### 9.7 Comprobación cruzada en openMSX y blueMSX
+### 9.7 Comprobación cruzada y metodología reproducible
 
-Para descartar dependencias del emulador de desarrollo, las **dos variantes** se ejecutaron en **openMSX 16.0** y **blueMSX 2.8.2** con tres tamaños de RAM. En ambos emuladores se sustituyó únicamente la BIOS de la máquina por la ROM del tester; no se alteró el tamaño de RAM declarado por el modelo. La variante de 16 KB se cargó como `build/MSX1TEST16_32K.ROM`, porque estos emuladores esperan una BIOS de 32 KB.
+Para descartar dependencias del emulador de desarrollo, las **dos variantes** se ejecutaron en **openMSX 22.0** y **blueMSX 2.8.2** con tres tamaños de RAM. En ambos emuladores se sustituyó únicamente la BIOS de la máquina por la ROM del tester; no se alteró el tamaño de RAM declarado por el modelo. La variante de 16 KB se cargó como `build/MSX1TEST16_32K.ROM`, porque estos emuladores esperan una BIOS de 32 KB.
+
+La metodología completa, con comandos, rutas, SHA-1, tiempos de captura y resultados esperados, está en [`validation/README.md`](validation/README.md). Esta sección resume lo necesario para reproducirla sin repetir la experimentación.
+
+#### 9.7.1 emu198x-msx 0.48.5
+
+La validación automática principal se ejecuta con:
+
+```bash
+python validation/run_all.py
+```
+
+El script compila las dos variantes, ejecuta los guiones de 16, 32 y 64 KB, las inyecciones de fallo y la captura de audio, y termina con `RESULTADO: TODO OK`. Los comandos manuales y la tabla de puntos de inyección están en [`validation/README.md`](validation/README.md#3-emu198x-msx-0485).
+
+#### 9.7.2 openMSX 22.0
+
+openMSX 22.0 cambió la **Sony HB-10P** a 64 KB con espejo de memoria; ya no sirve como modelo de 16 KB. La configuración usada es:
+
+| RAM | Máquina openMSX | XML | Informe esperado |
+|---:|---|---|---|
+| 16 KB | Philips VG 8000/00 | `Philips_VG_8000.xml` | `RAM: 16K SLOT 0` |
+| 32 KB | Yamaha CX5M | `Yamaha_CX5M.xml` | `RAM: 32K SLOT 0` |
+| 64 KB | Mitsubishi ML-F80 | `Mitsubishi_ML-F80.xml` | `RAM: 64K SLOT 1` |
+
+openMSX localiza las ROM del sistema por **SHA-1**, no por nombre de archivo. El script `validation/openmsx22_check.py`:
+
+1. copia las ROM a `build/openmsx22_share/systemroms/`;
+2. copia los XML de las máquinas y sustituye el `<sha1>` de la BIOS por el SHA-1 de la imagen usada;
+3. genera un relleno de 16 KB a `$FF` para el slot SFG-01 del Yamaha CX5M;
+4. ejecuta las seis combinaciones con `OPENMSX_HOME`, `OPENMSX_USER_DATA` y `OPENMSX_SYSTEM_DATA` apuntando a `build/openmsx22_home` y `build/openmsx22_share`, sin modificar `tools/openmsx/`.
+
+```bash
+python validation/openmsx22_check.py
+```
+
+La última línea debe ser `RESULTADO: TODO OK (openMSX 22.0, 6 combinaciones + listado)`.
+
+La comprobación no usa OCR: lee la tabla de nombres del VDP con `debug read_block VRAM 0x1800 960` y busca `INFORME FINAL`, `PRUEBAS: 14`, `PASADAS: 13`, `FALLADAS: 00`, `OMITIDAS: 00`, `TODO OK - EQUIPO CORRECTO` y `RAM: xxK SLOT n`.
+
+Para el informe final se sondea la VRAM con `set throttle off`; al aparecer el informe se pausa, se espera **1 segundo real**, se toma la captura `-raw -size 640` y se lee la VRAM. Para el listado se lee la VRAM a los **5 s** y se captura a los **15 s**: la captura raw de openMSX 22.0 usa un framebuffer con retraso y, si se pausa a los 5 s, la imagen sale negra aunque la VRAM contenga el listado.
+
+#### 9.7.3 blueMSX 2.8.2
+
+blueMSX no tiene un modo headless equivalente, así que la comprobación es manual:
+
+| RAM | Máquina blueMSX | BIOS sustituida | Informe esperado |
+|---:|---|---|---|
+| 16 KB | `MSX - Philips VG-8000` | `8000biosp.rom` | `RAM: 16K SLOT 0` |
+| 32 KB | `MSX - Yamaha CX5M-1` | `Cx5mbios.rom` | `RAM: 32K SLOT 3` |
+| 64 KB | `MSX - Mitsubishi ML-F80` | `mlf80bios.rom` | `RAM: 64K SLOT 1` |
+
+Procedimiento:
+
+1. Guardar una copia de la BIOS original de cada máquina (`.orig.bak`) antes de sustituirla.
+2. Copiar `build/MSX1TEST32K.ROM` o `build/MSX1TEST16_32K.ROM` sobre el archivo de BIOS que indica el `config.ini` de la máquina.
+3. Arrancar con `tools/blueMSX/blueMSX.exe /machine "MSX - Philips VG-8000"` (o el modelo correspondiente).
+4. Esperar a `TODO OK - EQUIPO CORRECTO` y capturar con **RAlt+F12** o `PrtScrn`; la captura se guarda en `tools/blueMSX/Screenshots/`.
+5. Restaurar las BIOS originales al terminar.
+
+> Las BIOS de `tools/blueMSX/Machines/` contienen actualmente la ROM del tester y los `.bak` existentes son copias del tester, no de la BIOS original. `tools/blueMSX/` no se versiona; para recuperar las BIOS originales hay que restaurarlas desde el medio de instalación o una copia externa. No confundir `.tester32k.bak` con una BIOS original.
+
+#### 9.7.4 Resultados y evidencias
 
 Variante de 32 KB:
 
 | Emulador | Versión | Modelo | RAM | Informe | Captura |
 |---|---|---:|---:|---|---|
-| openMSX | 16.0 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/14_openmsx_16k.png` |
-| openMSX | 16.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/15_openmsx_32k.png` |
-| openMSX | 16.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/13_openmsx_64k.png` |
+| openMSX | 22.0 | Philips VG 8000/00 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/14_openmsx_16k.png` |
+| openMSX | 22.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/15_openmsx_32k.png` |
+| openMSX | 22.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/13_openmsx_64k.png` |
 | blueMSX | 2.8.2 | Philips VG-8000 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/16_bluemsx_16k.png` |
 | blueMSX | 2.8.2 | Yamaha CX5M-1 | 32 KB | `RAM: 32K SLOT 3` | `docs/img/17_bluemsx_32k.png` |
 | blueMSX | 2.8.2 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/18_bluemsx_64k.png` |
@@ -695,29 +760,14 @@ Variante de 16 KB:
 
 | Emulador | Versión | Modelo | RAM | Informe | Captura |
 |---|---|---:|---:|---|---|
-| openMSX | 16.0 | Sony HB-10P | 16 KB | `RAM: 16K SLOT 0` | `docs/img/22_openmsx_16k_variant.png` |
-| openMSX | 16.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/23_openmsx_32k_variant.png` |
-| openMSX | 16.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/24_openmsx_64k_variant.png` |
+| openMSX | 22.0 | Philips VG 8000/00 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/22_openmsx_16k_variant.png` |
+| openMSX | 22.0 | Yamaha CX5M | 32 KB | `RAM: 32K SLOT 0` | `docs/img/23_openmsx_32k_variant.png` |
+| openMSX | 22.0 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/24_openmsx_64k_variant.png` |
 | blueMSX | 2.8.2 | Philips VG-8000 | 16 KB | `RAM: 16K SLOT 0` | `docs/img/25_bluemsx_16k_variant.png` |
 | blueMSX | 2.8.2 | Yamaha CX5M-1 | 32 KB | `RAM: 32K SLOT 3` | `docs/img/26_bluemsx_32k_variant.png` |
 | blueMSX | 2.8.2 | Mitsubishi ML-F80 | 64 KB | `RAM: 64K SLOT 1` | `docs/img/27_bluemsx_64k_variant.png` |
 
-En las 12 ejecuciones el informe fue `TODO OK - EQUIPO CORRECTO`, con 13 pruebas reales en `PASO`, 0 falladas y 0 omitidas. La comprobación de 64 KB se descarta correctamente en las configuraciones de 16 y 32 KB. Sumando las seis ejecuciones de emu198x-msx (tres tamaños × dos variantes), el total es de **18 combinaciones**. La captura `28` muestra además el listado inicial de la variante de 16 KB en openMSX, con el título `MSX1 HARDWARE TESTER 16K`.
-
-Dos particularidades de los modelos:
-
-- En openMSX, la Sony HB-10P refleja la página 3 de la RAM en el slot 0; por eso el informe muestra `16K SLOT 0`, pero el tamaño detectado (16 KB) es correcto.
-- En blueMSX 2.8.2, la máquina `MSX - Sony HB-10P` declara 64 KB en su `config.ini`; para la prueba de 16 KB se usó **Philips VG-8000**, que declara 16 KB nativos. La variante de 32 KB usa Yamaha CX5M-1 y la de 64 KB Mitsubishi ML-F80.
-
-Procedimiento de reproducción:
-
-1. Copiar `build/MSX1TEST.ROM` (variante de 32 KB) o `build/MSX1TEST16_32K.ROM` (variante de 16 KB rellenada) sobre el archivo de BIOS que declara la máquina.
-2. En openMSX, actualizar el `<sha1>` del XML de la máquina con el SHA-1 de la imagen usada: `e4a9e17c80865948e2fba5efa536f7f6c25aa8d4` para la de 32 KB o `6eb8af83e9c02ad9be139a098020bd333927c2f5` para la de 16 KB rellenada. Ejecutar:
-   ```bash
-   tools/openmsx/openmsx.exe -machine Sony_HB-10P \
-       -command "after time 50 {screenshot C:/ruta/14_openmsx_16k.png}; after time 55 {exit}"
-   ```
-3. En blueMSX, ejecutar `tools/blueMSX/blueMSX.exe /machine "MSX - Philips VG-8000"` y capturar con `RAlt+F12` (o `PrtScrn`). La captura se guarda en `tools/blueMSX/Screenshots/`.
+En las 12 ejecuciones el informe fue `TODO OK - EQUIPO CORRECTO`, con 13 pruebas reales en `PASO`, 0 falladas y 0 omitidas. La comprobación de 64 KB se descarta correctamente en las configuraciones de 16 y 32 KB. Sumando las seis ejecuciones de emu198x-msx (tres tamaños × dos variantes), el total es de **18 combinaciones**. La captura `28` muestra además el listado inicial de la variante de 16 KB en openMSX 22.0, con el título `MSX1 HARDWARE TESTER 16K` y `PROGRESO: 02/14`.
 
 ### 9.8 Evidencias
 
@@ -735,22 +785,22 @@ Procedimiento de reproducción:
 | `docs/img/10_fallo_vram_binario.png` | Detalle de fallo fatal de VRAM con bus `B14` y datos `B8`. |
 | `docs/img/11_informe_64k.png` | Informe final en Mitsubishi ML-F80 con `RAM: 64K SLOT 1`. |
 | `docs/img/12_fallo_ram_64k.png` | Fallo fatal en `$0300`, en la mitad baja de 64 KB, con bus `B16` y datos `B8`. |
-| `docs/img/13_openmsx_64k.png` | openMSX 16.0, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
-| `docs/img/14_openmsx_16k.png` | openMSX 16.0, Sony HB-10P 16 KB: `RAM: 16K SLOT 0`. |
-| `docs/img/15_openmsx_32k.png` | openMSX 16.0, Yamaha CX5M 32 KB: `RAM: 32K SLOT 0`. |
+| `docs/img/13_openmsx_64k.png` | openMSX 22.0, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
+| `docs/img/14_openmsx_16k.png` | openMSX 22.0, Philips VG 8000/00 16 KB: `RAM: 16K SLOT 0`. |
+| `docs/img/15_openmsx_32k.png` | openMSX 22.0, Yamaha CX5M 32 KB: `RAM: 32K SLOT 0`. |
 | `docs/img/16_bluemsx_16k.png` | blueMSX 2.8.2, Philips VG-8000 16 KB: `RAM: 16K SLOT 0`. |
 | `docs/img/17_bluemsx_32k.png` | blueMSX 2.8.2, Yamaha CX5M-1 32 KB: `RAM: 32K SLOT 3`. |
 | `docs/img/18_bluemsx_64k.png` | blueMSX 2.8.2, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
 | `docs/img/19_16k_lista.png` | Variante de 16 KB: listado completo con título `MSX1 HARDWARE TESTER 16K`. |
 | `docs/img/20_16k_informe.png` | Variante de 16 KB: informe final en Sony HB-10P con `RAM: 16K SLOT 0`. |
 | `docs/img/21_16k_informe_64k.png` | Variante de 16 KB: informe final en Mitsubishi ML-F80 con `RAM: 64K SLOT 1`. |
-| `docs/img/22_openmsx_16k_variant.png` | openMSX 16.0, variante de 16 KB, Sony HB-10P 16 KB: `RAM: 16K SLOT 0`. |
-| `docs/img/23_openmsx_32k_variant.png` | openMSX 16.0, variante de 16 KB, Yamaha CX5M 32 KB: `RAM: 32K SLOT 0`. |
-| `docs/img/24_openmsx_64k_variant.png` | openMSX 16.0, variante de 16 KB, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
+| `docs/img/22_openmsx_16k_variant.png` | openMSX 22.0, variante de 16 KB, Philips VG 8000/00 16 KB: `RAM: 16K SLOT 0`. |
+| `docs/img/23_openmsx_32k_variant.png` | openMSX 22.0, variante de 16 KB, Yamaha CX5M 32 KB: `RAM: 32K SLOT 0`. |
+| `docs/img/24_openmsx_64k_variant.png` | openMSX 22.0, variante de 16 KB, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
 | `docs/img/25_bluemsx_16k_variant.png` | blueMSX 2.8.2, variante de 16 KB, Philips VG-8000 16 KB: `RAM: 16K SLOT 0`. |
 | `docs/img/26_bluemsx_32k_variant.png` | blueMSX 2.8.2, variante de 16 KB, Yamaha CX5M-1 32 KB: `RAM: 32K SLOT 3`. |
 | `docs/img/27_bluemsx_64k_variant.png` | blueMSX 2.8.2, variante de 16 KB, Mitsubishi ML-F80 64 KB: `RAM: 64K SLOT 1`. |
-| `docs/img/28_openmsx_16k_variant_lista.png` | openMSX 16.0, variante de 16 KB: listado inicial con título `MSX1 HARDWARE TESTER 16K`. |
+| `docs/img/28_openmsx_16k_variant_lista.png` | openMSX 22.0, variante de 16 KB: listado inicial con título `MSX1 HARDWARE TESTER 16K` y `PROGRESO: 02/14`. |
 | `docs/audio/tono_440.wav` | Captura del tono de 440 Hz. |
 
 ### 9.9 Variante de 16 KB
@@ -759,10 +809,10 @@ La variante de 16 KB nace del mismo código que la de 32 KB. `src/msx1test16.asm
 
 | Imagen | Tamaño | Checksum | Uso |
 |---|---:|---|---|
-| `build/MSX1TEST16.ROM` | 16 384 B | `$DD7F` en `$3FFE-$3FFF` | 27C128 en zócalo nativo de 16 KB. |
+| `build/MSX1TEST16K.ROM` | 16 384 B | `$DD7F` en `$3FFE-$3FFF` | 27C128 en zócalo nativo de 16 KB. |
 | `build/MSX1TEST16_32K.ROM` | 32 768 B | `$DD7F` en `$3FFE-$3FFF` | Emuladores que exigen 32 KB y 27C256. |
 
-La validación ejecuta la secuencia completa en 16, 32 y 64 KB, las cinco inyecciones de fallo y la captura de audio. Resultados: 13/13 en `PASO`, `RAM: 16K SLOT 0` en Sony HB-10P, `RAM: 32K SLOT 0` en Yamaha CX5M y `RAM: 64K SLOT 1` en Mitsubishi ML-F80. La variante también se comprobó en openMSX 16.0 y blueMSX 2.8.2 con los tres tamaños; las capturas `22`–`28` documentan esas ejecuciones.
+La validación ejecuta la secuencia completa en 16, 32 y 64 KB, las cinco inyecciones de fallo y la captura de audio. Resultados: 13/13 en `PASO`, `RAM: 16K SLOT 0` en Sony HB-10P, `RAM: 32K SLOT 0` en Yamaha CX5M y `RAM: 64K SLOT 1` en Mitsubishi ML-F80. La variante también se comprobó en openMSX 22.0 y blueMSX 2.8.2 con los tres tamaños; las capturas `22`–`28` documentan esas ejecuciones.
 
 **Consideración de hardware:** en el 27C128 el pin 27 es `/PGM`; en el 27C256 es `A14`. Para un zócalo de 32 KB hace falta un adaptador que lleve `/PGM` y `VPP` a VCC, o usar un 27C256 con la imagen rellenada. En un zócalo nativo de 16 KB no hay problema. Esta comprobación queda pendiente de hardware real.
 
@@ -770,9 +820,9 @@ La validación ejecuta la secuencia completa en 16, 32 y 64 KB, las cinco inyecc
 
 ## 10. Limitaciones y consideraciones para hardware real
 
-- **No probado en hardware real.** La validación es en emuladores: emu198x-msx 0.48.5, openMSX 16.0 y blueMSX 2.8.2 con las dos variantes y configuraciones de 16, 32 y 64 KB. El diseño es compatible con MSX1 estándar, pero pueden aparecer diferencias de temporización, tolerancias del VDP/PSG o particularidades de cada modelo.
+- **No probado en hardware real.** La validación es en emuladores: emu198x-msx 0.48.5, openMSX 22.0 y blueMSX 2.8.2 con las dos variantes y configuraciones de 16, 32 y 64 KB. El diseño es compatible con MSX1 estándar, pero pueden aparecer diferencias de temporización, tolerancias del VDP/PSG o particularidades de cada modelo.
 - **27C128 en zócalo de 32 KB.** El pin 27 es `/PGM` en el 27C128 y `A14` en el 27C256. Sin un adaptador que lleve `/PGM` y `VPP` a VCC, no se puede insertar directamente; para zócalos de 32 KB se recomienda la imagen rellenada en un 27C256. En un zócalo nativo de 16 KB no hay problema.
-- **Configuraciones de los emuladores.** blueMSX 2.8.2 declara 64 KB en `MSX - Sony HB-10P`, así que la prueba de 16 KB se hizo con Philips VG-8000 (16 KB nativos). openMSX y emu198x-msx usan Sony HB-10P para 16 KB. Las diferencias de slot en el informe (`SLOT 0`, `SLOT 1`, `SLOT 3`) reflejan el mapa de cada modelo, no un fallo del tester.
+- **Configuraciones de los emuladores.** openMSX 22.0 cambió la Sony HB-10P a 64 KB, así que la prueba de 16 KB se hizo con Philips VG 8000/00 (16 KB en el slot 0). blueMSX 2.8.2 también declara 64 KB en `MSX - Sony HB-10P`; para 16 KB se usó Philips VG-8000. emu198x-msx usa Sony HB-10P para 16 KB. Las diferencias de slot en el informe (`SLOT 0`, `SLOT 1`, `SLOT 3`) reflejan el mapa de cada modelo, no un fallo del tester.
 - **PSG de solo escritura.** Algunos clones o revisiones no permiten leer los registros del AY-3-8910. La prueba marcará `FALLO` aunque el sonido funcione; es no fatal.
 - **Teclado ausente.** Si no hay teclado y las líneas quedan flotantes a `$00`, la prueba puede fallar; es no fatal. La prueba es pasiva: no requiere pulsar teclas.
 - **Slots.** Solo se comprueban los cuatro slots primarios y la RAM detectada. No se analizan subslots, mappers ni MegaRAM.
@@ -811,10 +861,10 @@ La validación ejecuta la secuencia completa en 16, 32 y 64 KB, las cinco inyecc
 - Datasheet AY-3-8910 — registros y mezclador.
 - [asMSX](https://github.com/antoniovillena/asMSX) — ensamblador Z80 usado.
 - [emu198x](https://github.com/emu198x/emu198x) — emulador usado para la validación automática.
-- [openMSX 16.0](https://openmsx.org/) y [blueMSX 2.8.2](https://bluemsx.com/) - comprobación cruzada en emuladores independientes.
+- [openMSX 22.0](https://openmsx.org/) y [blueMSX 2.8.2](https://bluemsx.com/) - comprobación cruzada en emuladores independientes.
 - `font8x8_basic` de Daniel Hepper — fuente 8×8 de dominio público.
 - Proyectos de referencia analizados: `base/testRAM` (A&L Software, 1998) y `base/msx_diagnostics-master` (NightFox).
 
 ---
 
-*Documento de desarrollo de la versión 1.1.0 (variantes de 32 KB y 16 KB). El manual de usuario está en [`MANUAL.md`](MANUAL.md); el resumen del proyecto, en [`README.md`](README.md).*
+*Documento de desarrollo de la versión 1.1.1 (variantes de 32 KB y 16 KB). El manual de usuario está en [`MANUAL.md`](MANUAL.md); el resumen del proyecto, en [`README.md`](README.md).*

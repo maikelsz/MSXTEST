@@ -4,6 +4,51 @@ Todos los cambios del proyecto consolidados por versiones, de la más reciente a
 
 ---
 
+## [1.1.1] — 2026-11-29
+
+Revalidación completa con **openMSX 22.0** y documentación del procedimiento reproducible de los tres emuladores. Las dos imágenes de ROM se mantienen **byte a byte idénticas** a la versión 1.1.0: cambian la validación, las capturas y la documentación, no el firmware.
+
+### Añadido
+
+- `validation/openmsx22_check.py`: comprobación automática de las **seis combinaciones** (dos variantes × 16, 32 y 64 KB) en openMSX 22.0, más la captura del listado de la variante de 16 KB.
+- `validation/README.md`: metodología reproducible de los tres emuladores, con versiones, modelos, comandos, sustitución de BIOS, SHA-1, tiempos de captura, criterios de éxito y resultados esperados.
+- Entorno aislado de openMSX en `build/openmsx22_home` y `build/openmsx22_share`, con los XML de máquina parcheados por SHA-1; `tools/openmsx/` no se modifica.
+- Relleno de 16 KB a `$FF` para el slot SFG-01 que declara el Yamaha CX5M de openMSX.
+
+### Cambiado
+
+- La versión del proyecto pasa a **1.1.1**.
+- Las imágenes finales se renombran para indicar el tamaño en el propio nombre: `build/MSX1TEST.ROM` → `build/MSX1TEST32K.ROM` y `build/MSX1TEST16.ROM` → `build/MSX1TEST16K.ROM`. `build/MSX1TEST16_32K.ROM` conserva su nombre. El contenido y los hashes no cambian.
+- `tools/build.py`, `validation/run_all.py`, `validation/openmsx22_check.py` y `.gitignore` usan los nombres nuevos.
+- openMSX pasa de **16.0** a **22.0** en README, MANUAL, DESARROLLO, PLAN_DESARROLLO y este changelog.
+- El modelo de 16 KB en openMSX 22.0 es **Philips VG 8000/00**: la Sony HB-10P pasó a declarar 64 KB con espejo de memoria en esta versión.
+- Capturas de openMSX regeneradas: `13_openmsx_64k.png`, `14_openmsx_16k.png`, `15_openmsx_32k.png`, `22_openmsx_16k_variant.png`, `23_openmsx_32k_variant.png`, `24_openmsx_64k_variant.png` y `28_openmsx_16k_variant_lista.png`.
+- La captura `28` muestra el listado de la variante de 16 KB con `PROGRESO: 02/14`.
+- README y MANUAL enlazan la metodología reproducible y describen el cambio de modelo.
+- DESARROLLO reescribe la sección 9.7 con subsecciones para emu198x-msx 0.48.5, openMSX 22.0 y blueMSX 2.8.2, incluidos los tiempos de captura y la lectura de VRAM sin OCR.
+
+### Validación
+
+- **openMSX 22.0:** 6 combinaciones correctas, 13/13 pruebas reales en `PASO`, 0 falladas y 0 omitidas.
+  - Philips VG 8000/00: `RAM: 16K SLOT 0`.
+  - Yamaha CX5M: `RAM: 32K SLOT 0`.
+  - Mitsubishi ML-F80: `RAM: 64K SLOT 1`.
+- `python validation/openmsx22_check.py` termina con `RESULTADO: TODO OK (openMSX 22.0, 6 combinaciones + listado)`.
+- `python validation/run_all.py` termina con `RESULTADO: TODO OK`: las dos variantes, 16/32/64 KB, inyecciones de fallo y audio siguen pasando.
+- Total de la matriz de validación: **18 combinaciones** (2 variantes × 3 emuladores × 3 tamaños de RAM), todas con informe `TODO OK - EQUIPO CORRECTO`.
+- ROMs sin cambios:
+  - 32 KB: SHA-256 `DC338C762F1D561EC7032A326FADE7020331DB4F6EF303A9690D1B049BE73611`, checksum `$DE7B`.
+  - 16 KB: SHA-256 `9EF9EE4D5D853033F492B32831F183B1EA87EAA12F6E9A3F737E7E5E1BD50E5C`, checksum `$DD7F`.
+  - 16 KB rellenada a 32 KB: SHA-1 `6EB8AF83E9C02AD9BE139A098020BD333927C2F5`.
+
+### Limitaciones conocidas
+
+- Sigue pendiente la prueba en hardware real para ambas variantes.
+- **BIOS de blueMSX:** las BIOS de las tres máquinas de `tools/blueMSX/Machines/` contienen actualmente la ROM del tester y los `.bak` existentes son copias del tester, no de la BIOS original. Hay que restaurarlas desde el medio de instalación o una copia externa antes de volver a usar blueMSX con las BIOS originales. `tools/blueMSX/` no se versiona.
+- La captura `-raw` de openMSX 22.0 usa un framebuffer con retraso: el listado se lee de la VRAM a los 5 s y se captura a los 15 s; pausar a los 5 s produce una imagen negra.
+
+---
+
 ## [1.1.0] — 2026-11-29
 
 Añade una variante de **16 KB para EPROM 27C128** generada desde el mismo código que la ROM de 32 KB, con su propio checksum, build, validación y documentación. La ROM de 32 KB se mantiene byte a byte idéntica a la versión 1.0.0.
@@ -11,7 +56,7 @@ Añade una variante de **16 KB para EPROM 27C128** generada desde el mismo códi
 ### Añadido
 
 - `src/msx1test16.asm`: punto de entrada de la variante de 16 KB, con `.SIZE 16`, `ROM16K=1` y checksum en `$3FFE-$3FFF`.
-- `build/MSX1TEST16.ROM`: imagen raw de **16 384 bytes** para 27C128, checksum **`$DD7F`**.
+- `build/MSX1TEST16K.ROM`: imagen raw de **16 384 bytes** para 27C128, checksum **`$DD7F`**.
 - `build/MSX1TEST16_32K.ROM`: imagen de 16 KB rellenada con `$FF` hasta 32 KB, para emuladores que exigen una BIOS de 32 KB y para 27C256.
 - `tools/build.py` genera las dos variantes, parchea y verifica ambos checksums y crea la imagen rellenada.
 - `src/tests.asm` usa `ROM_SUM_END`, `ROM_SUM_LO` y `ROM_SUM_HI` para que la prueba 01 funcione con ambos tamaños.
@@ -45,7 +90,7 @@ Añade una variante de **16 KB para EPROM 27C128** generada desde el mismo códi
 ### Cambiado
 
 - La versión del proyecto pasa a **1.1.0**.
-- `.gitignore` conserva las tres imágenes finales: `MSX1TEST.ROM`, `MSX1TEST16.ROM` y `MSX1TEST16_32K.ROM`.
+- `.gitignore` conserva las tres imágenes finales: `MSX1TEST32K.ROM`, `MSX1TEST16K.ROM` y `MSX1TEST16_32K.ROM`.
 - README, MANUAL, DESARROLLO y PLAN_DESARROLLO describen las dos variantes, sus tamaños, checksums, hashes y procesos de grabación.
 - La tabla de comprobación cruzada cubre las dos variantes en openMSX 16.0 y blueMSX 2.8.2 con 16, 32 y 64 KB.
 - El plan de desarrollo deja de indicar que la variante de 16 KB estaba descartada.
