@@ -4,6 +4,62 @@ Todos los cambios del proyecto consolidados por versiones, de la más reciente a
 
 ---
 
+## [1.2.0] — 2026-12-01
+
+Añade una **versión completa en inglés** del tester, con las mismas pruebas, comportamiento y soporte de RAM que la versión española. Las dos versiones se mantienen en paralelo para 32 KB y 16 KB. La versión española de 32 KB y 16 KB se mantiene **byte a byte idéntica** a la 1.1.1.
+
+### Añadido
+
+- Puntos de entrada en inglés:
+  - `src/msx1test_en.asm` para 32 KB;
+  - `src/msx1test16_en.asm` para 16 KB.
+- Selección de idioma con `ROM_EN` (`0` = español, `1` = inglés) y tablas bilingües en `src/data.asm`, `src/list.asm` y `tools/make_list.py`.
+- `tools/build.py` genera las cuatro variantes y las dos imágenes rellenadas:
+  - `build/MSX1TEST32K_es.ROM` y `build/MSX1TEST32K_en.ROM`;
+  - `build/MSX1TEST16K_es.ROM` y `build/MSX1TEST16K_en.ROM`;
+  - `build/MSX1TEST16_32K_es.ROM` y `build/MSX1TEST16_32K_en.ROM`.
+- Validación bilingüe:
+  - `validation/run_all.py` ejecuta las cuatro variantes en 16, 32 y 64 KB, las inyecciones de fallo, las capturas y el audio, y termina con `RESULTADO: TODO OK (espanol e ingles)`;
+  - `validation/openmsx22_check.py` comprueba las seis combinaciones españolas, el listado de 16 KB y dos combinaciones inglesas (32 KB y 16 KB), y termina con `RESULTADO: TODO OK (openMSX 22.0, 6 combinaciones ES + 2 EN + listado)`.
+- Capturas inglesas:
+  - `docs/img/29_en_lista.png`;
+  - `docs/img/30_en_informe.png`;
+  - `docs/img/31_openmsx_32k_en.png`;
+  - `docs/img/32_openmsx_16k_en.png`.
+- Audio inglés: `docs/audio/tono_440_en.wav`.
+- `MANUAL.md` incluye la sección **1.1 Idiomas** con la tabla de terminología ES/EN.
+- README, MANUAL, DESARROLLO, PLAN_DESARROLLO y `validation/README.md` describen las dos versiones, los seis archivos finales, sus checksums y su validación.
+
+### Cambiado
+
+- La versión del proyecto pasa a **1.2.0**.
+- Las imágenes finales usan sufijo de idioma: `_es` para español y `_en` para inglés.
+- `.gitignore` conserva los seis archivos finales.
+- La validación automática cubre las cuatro variantes; los guiones JSON se comparten entre idiomas y las capturas inglesas se redirigen a `build/en_*`.
+- La documentación de estructura, build, checksums, comprobación cruzada y limitaciones se actualiza para ES/EN.
+
+### Validación
+
+- **Español (sin cambios de contenido):**
+  - 32 KB: 32 768 bytes, checksum `$DE7B`, SHA-256 `DC338C762F1D561EC7032A326FADE7020331DB4F6EF303A9690D1B049BE73611`.
+  - 16 KB: 16 384 bytes, checksum `$DD7F`, SHA-256 `9EF9EE4D5D853033F492B32831F183B1EA87EAA12F6E9A3F737E7E5E1BD50E5C`.
+  - 16 KB rellenada: SHA-1 `6EB8AF83E9C02AD9BE139A098020BD333927C2F5`.
+- **Inglés:**
+  - 32 KB: 32 768 bytes, checksum `$BDF0`, SHA-256 `EAA00FFD92448A0542AD04DFD453B6902E97CB5EB89BBA38F0ABA23A358059FF`, SHA-1 `A66FC8DD8E8AEDED32795B802BF1D37358FCCA7A`.
+  - 16 KB: 16 384 bytes, checksum `$BCF4`, SHA-256 `17FDF0E70441E24D5DC62EACE7ABF07DEBF72C1310BABFD1B8391BDD70AC52BC`.
+  - 16 KB rellenada: SHA-1 `7F1C83DE8A666EE77993028E222A043B477245F8`.
+- **emu198x-msx 0.48.5:** las cuatro variantes en 16, 32 y 64 KB, con 13/13 pruebas reales en `PASO`/`PASS`, 0 falladas y 0 omitidas; fallos fatales y no fatales, omisión por dependencia, detalle binario y tono de 440 Hz en ambos idiomas.
+- **openMSX 22.0:** 6 combinaciones españolas + 2 inglesas + listado, todas correctas.
+- **blueMSX 2.8.2:** se mantienen las 6 combinaciones españolas de la 1.1.1. No se repitió con la versión inglesa por la falta de las BIOS originales descrita en las limitaciones.
+
+### Limitaciones conocidas
+
+- Sigue pendiente la prueba en hardware real para las cuatro variantes.
+- **BIOS de blueMSX:** las BIOS de las tres máquinas de `tools/blueMSX/Machines/` contienen la ROM del tester y los `.bak` existentes son copias del tester, no de la BIOS original. Hay que restaurarlas desde el medio de instalación o una copia externa antes de volver a usar blueMSX con las BIOS originales. `tools/blueMSX/` no se versiona.
+- **27C128 en zócalo de 32 KB:** se mantiene la limitación del pin 27 (`/PGM` frente a `A14`); para zócalos de 32 KB se recomienda la imagen rellenada en un 27C256 o un adaptador.
+
+---
+
 ## [1.1.1] — 2026-11-29
 
 Revalidación completa con **openMSX 22.0** y documentación del procedimiento reproducible de los tres emuladores. Las dos imágenes de ROM se mantienen **byte a byte idénticas** a la versión 1.1.0: cambian la validación, las capturas y la documentación, no el firmware.
